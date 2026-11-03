@@ -5846,6 +5846,12 @@ const postOpenAiResponsesWithFallbacks = async ({
   throw lastError || new Error('OpenAI Responses request failed after compatibility retries')
 }
 
+const isStructuredOutputGrammarError = (value) => /grammar is too large|schema is too (?:large|complex)|too many strict tools/i.test(String(value || ''))
+
+// Endpoint/model pairs whose structured-output grammar was rejected as too
+// large. They receive the prompt-guided JSON contract without output_config.format.
+const anthropicStructuredOutputUnsupported = new Set()
+
 const postAnthropicMessagesWithFallbacks = async ({
   url,
   headers,
@@ -5853,24 +5859,35 @@ const postAnthropicMessagesWithFallbacks = async ({
   timeoutMs,
   post = postJson
 }) => {
+  const formatKey = `${url}\u0000${body && body.model}`
+  const withoutOutputConfigKey = (requestBody, key) => {
+    const nextOutputConfig = Object.assign({}, requestBody.output_config)
+    delete nextOutputConfig[key]
+    const next = Object.assign({}, requestBody)
+    if (Object.keys(nextOutputConfig).length) next.output_config = nextOutputConfig
+    else delete next.output_config
+    return next
+  }
   let requestBody = Object.assign({}, body)
-  try {
-    return await post({ url, headers, body: requestBody, timeoutMs })
-  } catch (error) {
-    const outputConfig = requestBody.output_config && typeof requestBody.output_config === 'object'
-      ? requestBody.output_config
-      : null
-    if (!outputConfig || !Object.prototype.hasOwnProperty.call(outputConfig, 'effort') ||
-      !isReasoningEffortCompatibilityError(error && error.message ? error.message : error)) {
-      throw error
+  if (requestBody.output_config?.format && anthropicStructuredOutputUnsupported.has(formatKey)) {
+    requestBody = withoutOutputConfigKey(requestBody, 'format')
+  }
+  // Each rejected optional field is removed at most once.
+  for (;;) {
+    try {
+      return await post({ url, headers, body: requestBody, timeoutMs })
+    } catch (error) {
+      const message = error && error.message ? error.message : error
+      const outputConfig = requestBody.output_config && typeof requestBody.output_config === 'object' ? requestBody.output_config : {}
+      if (outputConfig.format && isStructuredOutputGrammarError(message)) {
+        anthropicStructuredOutputUnsupported.add(formatKey)
+        requestBody = withoutOutputConfigKey(requestBody, 'format')
+      } else if (Object.prototype.hasOwnProperty.call(outputConfig, 'effort') && isReasoningEffortCompatibilityError(message)) {
+        requestBody = withoutOutputConfigKey(requestBody, 'effort')
+      } else {
+        throw error
+      }
     }
-
-    const nextOutputConfig = Object.assign({}, outputConfig)
-    delete nextOutputConfig.effort
-    requestBody = Object.assign({}, requestBody)
-    if (Object.keys(nextOutputConfig).length) requestBody.output_config = nextOutputConfig
-    else delete requestBody.output_config
-    return post({ url, headers, body: requestBody, timeoutMs })
   }
 }
 

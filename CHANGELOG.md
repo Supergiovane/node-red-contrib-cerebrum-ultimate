@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6 - 2026-11-03
+
+- Anthropic: when the API rejects the conversation's structured-output schema as too large ("The compiled grammar is too large"), retry once without `output_config.format` and use the prompt-guided JSON reply, as other cloud providers already do. The rejection is remembered for that endpoint and model while the node runs.
+
 ## 1.0.5 - 2026-11-03
 
 - Fix saving **ETS Access** in the Web page when the saved selection contains group addresses that are no longer in the gateway's ETS catalog. They were hidden from the list but still sent, so every save was rejected. The page now lists them in a notice and removes them on the next save; save errors appear next to the Save button instead of below the list.

@@ -6,6 +6,7 @@ const {
   normalizeOpenAiReasoningEffortForModel,
   resolveCerebrumOperationalContextLimit,
   resolveLmStudioModelContext,
+  postAnthropicMessagesWithFallbacks,
   postOpenAiCompatibleChatWithFallbacks,
   postOpenAiResponsesWithFallbacks
 } = require('../nodes/cerebrumUltimate').__test
@@ -246,5 +247,46 @@ describe('Cerebrum GPT-6 Astra requests', () => {
     expect(normalizeOpenAiReasoningEffortForModel('gpt-5.4', 'minimal')).to.equal('none')
     expect(normalizeOpenAiReasoningEffortForModel('gpt-5.4', 'max')).to.equal('xhigh')
     expect(normalizeOpenAiReasoningEffortForModel('gpt-5.6-sol', 'max')).to.equal('max')
+  })
+})
+
+describe('Cerebrum Anthropic Messages fallbacks', () => {
+  const schema = { type: 'object', properties: {}, additionalProperties: false }
+  const grammarError = () => new Error('HTTP 400: The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.')
+
+  it('retries without an oversized structured-output grammar and skips it for later requests', async () => {
+    const sent = []
+    const post = async ({ body }) => {
+      sent.push(body)
+      if (body.output_config && body.output_config.format) throw grammarError()
+      return { content: [{ type: 'text', text: '{}' }] }
+    }
+    const body = { model: 'grammar-test-model', max_tokens: 10, messages: [], output_config: { effort: 'low', format: { type: 'json_schema', schema } } }
+    await postAnthropicMessagesWithFallbacks({ url: 'https://anthropic.invalid/v1/messages', headers: {}, body, post })
+    expect(sent.map(item => item.output_config)).to.deep.equal([{ effort: 'low', format: { type: 'json_schema', schema } }, { effort: 'low' }])
+    expect(body.output_config.format).to.deep.equal({ type: 'json_schema', schema })
+
+    sent.length = 0
+    await postAnthropicMessagesWithFallbacks({ url: 'https://anthropic.invalid/v1/messages', headers: {}, body, post })
+    expect(sent.map(item => item.output_config)).to.deep.equal([{ effort: 'low' }])
+  })
+
+  it('removes a rejected effort after the grammar fallback and rethrows other errors', async () => {
+    const sent = []
+    const post = async ({ body }) => {
+      sent.push(body)
+      if (body.output_config && body.output_config.format) throw grammarError()
+      if (body.output_config && body.output_config.effort) throw new Error('HTTP 400: output_config.effort: unsupported value')
+      return { ok: true }
+    }
+    const body = { model: 'grammar-effort-model', output_config: { effort: 'max', format: { type: 'json_schema', schema } } }
+    expect(await postAnthropicMessagesWithFallbacks({ url: 'u', headers: {}, body, post })).to.deep.equal({ ok: true })
+    expect(sent).to.have.length(3)
+    expect(sent[2]).to.not.have.property('output_config')
+
+    const failing = async () => { throw new Error('HTTP 401: invalid x-api-key') }
+    let failure
+    try { await postAnthropicMessagesWithFallbacks({ url: 'u', headers: {}, body: { model: 'm', output_config: { format: {} } }, post: failing }) } catch (error) { failure = error }
+    expect(failure.message).to.include('401')
   })
 })
