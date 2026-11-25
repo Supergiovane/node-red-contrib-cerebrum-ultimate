@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7 - 2026-11-25
+
+- Fix the editor's **flow generator** and **test plan generator**, which failed with "LLM calls are allowed only during a user chat…". These requests come from the user through the editor, so they are now authorized as user chat, as the function generator already was.
+
 ## 1.0.6 - 2026-11-03
 
 - Anthropic: when the API rejects the conversation's structured-output schema as too large ("The compiled grammar is too large"), retry once without `output_config.format` and use the prompt-guided JSON reply, as other cloud providers already do. The rejection is remembered for that endpoint and model while the node runs.

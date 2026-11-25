@@ -12463,7 +12463,9 @@ module.exports = function (RED) {
       })
     }
 
-    node.generateAiTestPlan = async ({ areaId, prompt, language } = {}) => {
+    // Editor generators are explicit user requests: authorize them as chat.
+    node.generateAiTestPlan = (input) => llmPolicy.run('chat', () => generateAiTestPlan(input))
+    const generateAiTestPlan = async ({ areaId, prompt, language } = {}) => {
       const targetAreaId = String(areaId || '').trim()
       const question = String(prompt || '').trim()
       const targetLanguage = normalizeLanguageCode(language, 'en')
@@ -12534,7 +12536,9 @@ module.exports = function (RED) {
     })
     node.generateAiFunction = (input, options) => llmPolicy.run('chat', () => generateAiFunction(input, options))
 
-    node.generateAiFlow = async ({ prompt, language } = {}) => {
+    // Editor generators are explicit user requests: authorize them as chat.
+    node.generateAiFlow = (input) => llmPolicy.run('chat', () => generateAiFlow(input))
+    const generateAiFlow = async ({ prompt, language } = {}) => {
       const question = String(prompt || '').trim()
       if (!question) throw new Error('Missing prompt')
       const targetLanguage = normalizeLanguageCode(language, 'en')
