@@ -14,7 +14,8 @@
       "llmConnection": "Connexion Assistant IA",
       "chatAdapter": "Ports d’entrée et de sortie Cerebrum",
       "homeIntelligence": "Éducation IA et mémoire",
-      "advanced": "Fournisseur et limites"
+      "advanced": "Fournisseur et limites",
+      "mcpServer": "Serveur MCP (clients IA externes)"
     },
     "properties": {
       "server": "Gateway",
@@ -42,7 +43,9 @@
       "chatInputCode": "Mappage d’entrée (message → Cerebrum)",
       "chatOutputCode": "Mappage de sortie (Cerebrum → message)",
       "aiEducation": "Éducation IA (gérée par l'utilisateur)",
-      "historyRetentionDays": "Conservation de l’historique (jours)"
+      "historyRetentionDays": "Conservation de l’historique (jours)",
+      "mcpEnabled": "Publier Cerebrum comme serveur MCP",
+      "mcpToken": "Jeton d’accès"
     },
     "outputs": {
       "summary": "Résumé/Stats",
@@ -241,7 +244,26 @@
       "etsSelectAll": "Tout sélectionner",
       "etsSelectNone": "Tout désélectionner",
       "etsReadOnlyAll": "Activer lecture seule",
-      "etsReadOnlyNone": "Retirer lecture seule"
+      "etsReadOnlyNone": "Retirer lecture seule",
+      "mcpGenerateToken": "Générer"
+    },
+    "mcp": {
+      "intro": "Permet aux clients IA comme Claude Desktop, Claude Code ou tout autre client MCP de lire votre maison via Cerebrum. Fonctionne même lorsque l’assistant IA ci-dessus est désactivé.",
+      "tokenHint": "Les clients doivent envoyer ce jeton sous la forme \"Authorization: Bearer <token>\". Copiez-le avant de cliquer sur Terminé : une fois enregistré, il est masqué. En cas de perte, générez-en un nouveau.",
+      "groupsTitle": "Outils à publier",
+      "readOnlyHint": "Tous les outils sont en lecture seule : les clients MCP ne peuvent pas commander d’appareils, modifier des routines ni changer la mémoire. Seules les adresses de groupe KNX exposées dans les réglages d’accès ETS sont visibles.",
+      "endpoint": "Point d’accès (POST)",
+      "endpointNode": "Avec plusieurs nœuds Cerebrum :",
+      "claudeCode": "L’ajouter à Claude Code",
+      "groups": {
+        "states": "États des appareils (toutes les intégrations)",
+        "catalog": "Catalogue ETS KNX",
+        "history": "Historique des télégrammes KNX",
+        "integrations": "Intégrations connectées (Home Assistant, …)",
+        "memory": "Mémoire du foyer et conversations passées (privé)",
+        "automations": "Routines JavaScript (code source)",
+        "cameras": "Caméras et instantanés (images, privé)"
+      }
     }
   }
 }

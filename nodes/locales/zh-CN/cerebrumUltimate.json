@@ -14,7 +14,8 @@
       "llmConnection": "AI 助手连接",
       "chatAdapter": "Cerebrum 输入/输出端口",
       "homeIntelligence": "AI 教育与记忆",
-      "advanced": "提供商与限制"
+      "advanced": "提供商与限制",
+      "mcpServer": "MCP 服务器（外部 AI 客户端）"
     },
     "properties": {
       "server": "Gateway",
@@ -42,7 +43,9 @@
       "chatInputCode": "输入映射（消息 → Cerebrum）",
       "chatOutputCode": "输出映射（Cerebrum → 消息）",
       "aiEducation": "AI 教育（由用户管理）",
-      "historyRetentionDays": "历史保留天数"
+      "historyRetentionDays": "历史保留天数",
+      "mcpEnabled": "将 Cerebrum 发布为 MCP 服务器",
+      "mcpToken": "访问令牌"
     },
     "outputs": {
       "summary": "摘要/统计",
@@ -241,7 +244,26 @@
       "etsSelectAll": "全选",
       "etsSelectNone": "全部取消",
       "etsReadOnlyAll": "设为只读",
-      "etsReadOnlyNone": "取消只读"
+      "etsReadOnlyNone": "取消只读",
+      "mcpGenerateToken": "生成"
+    },
+    "mcp": {
+      "intro": "允许 Claude Desktop、Claude Code 或任何其他 MCP 客户端通过 Cerebrum 读取您的家居。即使上方的 AI 助手已禁用也可使用。",
+      "tokenHint": "客户端必须以 \"Authorization: Bearer <token>\" 发送此令牌。请在点击完成前复制：保存后将被隐藏。如果丢失，请重新生成。",
+      "groupsTitle": "要发布的工具",
+      "readOnlyHint": "所有工具均为只读：MCP 客户端无法操作设备、修改例程或更改记忆。仅可见在 ETS 访问设置中公开的 KNX 组地址。",
+      "endpoint": "端点 (POST)",
+      "endpointNode": "有多个 Cerebrum 节点时：",
+      "claudeCode": "添加到 Claude Code",
+      "groups": {
+        "states": "设备状态（所有集成）",
+        "catalog": "KNX ETS 目录",
+        "history": "KNX 报文历史",
+        "integrations": "已连接的集成（Home Assistant 等）",
+        "memory": "家庭记忆和过往对话（隐私）",
+        "automations": "JavaScript 例程（源代码）",
+        "cameras": "摄像头和快照（图像，隐私）"
+      }
     }
   }
 }

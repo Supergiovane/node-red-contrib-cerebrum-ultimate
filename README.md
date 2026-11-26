@@ -38,7 +38,7 @@ Cerebrum Ultimate turns occupants' requests into editable JavaScript routines. I
 
 ## 📘 Documentation
 
-The full documentation (and the guides on local chat, JavaScript automations and CPU use) is on **[maxsupervibe.com](https://www.maxsupervibe.com/docs/cerebrum-ultimate/)**, together with the help of every other Max Supervibe node.
+The full documentation (and the guides on local chat, JavaScript automations, CPU use and the MCP server) is on **[maxsupervibe.com](https://www.maxsupervibe.com/docs/cerebrum-ultimate/)**, together with the help of every other Max Supervibe node.
 
 <p align="left" style="font-size:2.25rem;font-weight:700;line-height:1.9;">
   <a href="https://www.maxsupervibe.com/docs/cerebrum-ultimate/">📘 Go to the documentation</a>

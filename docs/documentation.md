@@ -262,6 +262,10 @@ Cerebrum output 6 (Home Assistant) → API (ha-api) → Cerebrum input
 
 Select the Home Assistant server in `ha-api` and deploy the flow. If Cerebrum reports a missing connection, check the output 6 → `ha-api` → Cerebrum input wiring. Cerebrum correlates API responses internally; no additional bridge node is required.
 
+## MCP server for external AI clients
+
+Cerebrum can publish your home as a read-only **MCP server**, so that Claude Desktop, Claude Code and other MCP clients can read device states, the KNX ETS catalog and history, and the integrations connected to Cerebrum. Turn it on in **MCP server (external AI clients)** in the node settings, generate an access token and choose which tool groups to publish; nothing is published until you do. MCP clients cannot operate devices, change routines or modify memory. See the [MCP server guide](../docs/mcp-server.md) for setup, client configuration and the full tool list.
+
 ## Safety and privacy
 
 Cerebrum creates routines from explicit user intent and keeps observation separate from execution authority. Device writes require the existing integration command permissions. KNX group addresses marked read-only cannot receive writes.
@@ -281,6 +285,10 @@ Camera providers may expose `queryEvents()` and `takeEventSnapshot()` in additio
 With `node-red-contrib-unifi-ultimate`, enter a dedicated local UniFi OS username and password directly below **Protect controller** in each Cerebrum node. Node-RED keeps them as that Cerebrum node's credentials. For an on-demand recorded-event query or exact event snapshot, Cerebrum passes them separately to the selected provider for that operation only; the UniFi config node neither stores nor returns them. The official Protect Integration API key continues to support live events and current snapshots. Cerebrum receives only normalized event evidence and image bytes; cookies, private endpoints and raw controller responses remain inside the provider. Other camera packages can implement the same vendor-neutral methods.
 
 UniFi Protect remains the source of truth for this high-volume stream. Cerebrum queries recorded events only on demand and keeps each returned page only for the active reasoning turn. It does not copy unsolicited Protect messages into adapter history, observations, episodes or world memory; it also omits raw event payloads, queried event pages and JPEG bytes from conversation archives, prompt-debug files and backups. Live camera watches and local automations still consume the provider's bounded in-memory event stream.
+
+### MCP server
+
+The MCP endpoint (`/cerebrum/mcp` on Node-RED's HTTP server) is off by default, requires a bearer token and publishes only read-only tools from the groups you select. Household memory, routine source code and camera images are off by default. Only KNX group addresses selected in **ETS Access** are visible. Every call is recorded in the operations log. Data read by a client is sent to that client's AI provider.
 
 ### Local JavaScript automations
 

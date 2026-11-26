@@ -14,7 +14,8 @@
       "llmConnection": "Conexion del Asistente IA",
       "chatAdapter": "Pines de entrada y salida de Cerebrum",
       "homeIntelligence": "Educación IA y memoria",
-      "advanced": "Proveedor y límites"
+      "advanced": "Proveedor y límites",
+      "mcpServer": "Servidor MCP (clientes de IA externos)"
     },
     "properties": {
       "server": "Gateway",
@@ -42,7 +43,9 @@
       "chatInputCode": "Mapeo de entrada (mensaje → Cerebrum)",
       "chatOutputCode": "Mapeo de salida (Cerebrum → mensaje)",
       "aiEducation": "Educación IA (gestionada por el usuario)",
-      "historyRetentionDays": "Conservación del historial (días)"
+      "historyRetentionDays": "Conservación del historial (días)",
+      "mcpEnabled": "Publicar Cerebrum como servidor MCP",
+      "mcpToken": "Token de acceso"
     },
     "outputs": {
       "summary": "Resumen/Estadísticas",
@@ -241,7 +244,26 @@
       "etsSelectAll": "Seleccionar todo",
       "etsSelectNone": "Deseleccionar todo",
       "etsReadOnlyAll": "Marcar solo lectura",
-      "etsReadOnlyNone": "Quitar solo lectura"
+      "etsReadOnlyNone": "Quitar solo lectura",
+      "mcpGenerateToken": "Generar"
+    },
+    "mcp": {
+      "intro": "Permite que clientes de IA como Claude Desktop, Claude Code o cualquier otro cliente MCP lean su casa a través de Cerebrum. Funciona aunque el asistente de IA de arriba esté desactivado.",
+      "tokenHint": "Los clientes deben enviar este token como \"Authorization: Bearer <token>\". Cópielo antes de pulsar Hecho: una vez guardado queda oculto. Si lo pierde, genere uno nuevo.",
+      "groupsTitle": "Herramientas a publicar",
+      "readOnlyHint": "Todas las herramientas son de solo lectura: los clientes MCP no pueden accionar dispositivos, cambiar rutinas ni modificar la memoria. Solo son visibles las direcciones de grupo KNX expuestas en los ajustes de acceso ETS.",
+      "endpoint": "Endpoint (POST)",
+      "endpointNode": "Con varios nodos Cerebrum:",
+      "claudeCode": "Añadirlo a Claude Code",
+      "groups": {
+        "states": "Estado de los dispositivos (todas las integraciones)",
+        "catalog": "Catálogo ETS KNX",
+        "history": "Historial de telegramas KNX",
+        "integrations": "Integraciones conectadas (Home Assistant, …)",
+        "memory": "Memoria del hogar y conversaciones pasadas (privado)",
+        "automations": "Rutinas JavaScript (código fuente)",
+        "cameras": "Cámaras e instantáneas (imágenes, privado)"
+      }
     }
   }
 }

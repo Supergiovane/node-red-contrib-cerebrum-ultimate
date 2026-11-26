@@ -366,6 +366,8 @@
             etsExposeConfigured: { value: false },
             webAccessEnabled: { value: true },
             webMaxCallsPerHour: { value: 40 },
+            mcpEnabled: { value: false },
+            mcpToolGroups: { value: ["states", "catalog", "history", "integrations"] },
             chatAdapterPreset: { value: "none" },
             chatInputCode: { value: "" },
             chatOutputCode: { value: "" }
@@ -373,7 +375,8 @@
         credentials: {
             llmApiKey: { type: "password" },
             unifiHistoryUsername: { type: "text" },
-            unifiHistoryPassword: { type: "password" }
+            unifiHistoryPassword: { type: "password" },
+            mcpToken: { type: "password" }
         },
         inputs: 1,
         outputs: 6,
@@ -418,6 +421,7 @@
             mountTabSection("#cerebrum-mount-assistant-advanced", "#cerebrum-tab-advanced");
             mountTabSection("#cerebrum-mount-chat-adapter", "#cerebrum-tab-chat-adapter");
             mountTabSection("#cerebrum-mount-home-intelligence", "#cerebrum-tab-home-intelligence");
+            mountTabSection("#cerebrum-mount-mcp-server", "#cerebrum-tab-mcp-server");
             $("#cerebrum-tabs").tabs({ active: 0 });
 
             const toggleLLM = () => {
@@ -1430,6 +1434,35 @@
             };
             $("#node-input-webAccessEnabled").on("change", toggleWebAccess);
             toggleWebAccess();
+
+            // MCP server: endpoint, token and the allowlist of tool groups.
+            const toggleMcp = () => {
+                $("#cerebrum-mcp-settings").toggle($("#node-input-mcpEnabled").prop("checked") === true);
+            };
+            $("#node-input-mcpEnabled").on("change", toggleMcp);
+            toggleMcp();
+            const mcpGroups = Array.isArray(node.mcpToolGroups) ? node.mcpToolGroups : ["states", "catalog", "history", "integrations"];
+            $(".cerebrum-mcp-group").each(function () {
+                $(this).prop("checked", mcpGroups.indexOf($(this).val()) !== -1);
+            });
+            const mcpRoot = String((RED.settings && RED.settings.httpNodeRoot) || "/").replace(/\/+$/, "");
+            const mcpUrl = window.location.origin + mcpRoot + "/cerebrum/mcp";
+            $("#cerebrum-mcp-url").text(mcpUrl);
+            $("#cerebrum-mcp-url-node").text(mcpUrl + "/" + node.id);
+            const updateMcpCommand = () => {
+                const token = String($("#node-input-mcpToken").val() || "");
+                const shown = token && token !== "__PWRD__" ? token : "<token>";
+                $("#cerebrum-mcp-command").text("claude mcp add --transport http cerebrum " + mcpUrl + " --header \"Authorization: Bearer " + shown + "\"");
+            };
+            $("#node-input-mcpToken").on("input change", updateMcpCommand);
+            $("#cerebrum-mcp-generate-token").on("click", function (evt) {
+                evt.preventDefault();
+                const bytes = new Uint8Array(32);
+                window.crypto.getRandomValues(bytes);
+                const token = btoa(String.fromCharCode.apply(null, Array.from(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+                $("#node-input-mcpToken").attr("type", "text").val(token).trigger("change");
+            });
+            updateMcpCommand();
             $("#node-input-llmProvider").on("change", function () {
                 invalidateModelRequests();
                 toggleProvider({ applyDefaults: true, autoLoadModels: true });
@@ -1467,6 +1500,7 @@
         },
         oneditsave: function () {
             try { RED.sidebar.show("info"); } catch (error) { }
+            this.mcpToolGroups = $(".cerebrum-mcp-group:checked").map(function () { return $(this).val(); }).get();
             if (this._destroyAiEducationEditor) this._destroyAiEducationEditor();
             delete this._destroyAiEducationEditor;
             delete this.aiEducation;
@@ -1547,6 +1581,10 @@
             <div class="cerebrum-accordion-subsection">
                 <h4><i class="fa fa-sliders"></i> <span data-i18n="cerebrumUltimate.sections.advanced"></span></h4>
                 <div class="cerebrum-accordion-mount" id="cerebrum-mount-assistant-advanced"></div>
+            </div>
+            <div class="cerebrum-accordion-subsection">
+                <h4><i class="fa fa-exchange"></i> <span data-i18n="cerebrumUltimate.sections.mcpServer"></span></h4>
+                <div class="cerebrum-accordion-mount" id="cerebrum-mount-mcp-server"></div>
             </div>
         </div>
 
@@ -1753,6 +1791,65 @@
                 <div class="form-row">
                     <label  for="node-input-webMaxCallsPerHour"><i class="fa fa-tachometer"></i> <span data-i18n="cerebrumUltimate.properties.webMaxCallsPerHour"></span></label>
                     <input type="number" id="node-input-webMaxCallsPerHour" min="1" max="60" step="1" style="width:100px;">
+                </div>
+            </div>
+        </div>
+
+        <div id="cerebrum-tab-mcp-server">
+            <div class="form-row">
+                <p data-i18n="cerebrumUltimate.mcp.intro"></p>
+            </div>
+            <div class="form-row">
+                <input type="checkbox" id="node-input-mcpEnabled" style="display:inline-block; width:auto; vertical-align:top;">
+                <label style="width:auto" for="node-input-mcpEnabled">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.properties.mcpEnabled"></span></label>
+            </div>
+            <div id="cerebrum-mcp-settings">
+                <div class="form-row">
+                    <label for="node-input-mcpToken"><i class="fa fa-key"></i> <span data-i18n="cerebrumUltimate.properties.mcpToken"></span></label>
+                    <input type="password" id="node-input-mcpToken" autocomplete="off" style="width:55%;">
+                    <button type="button" class="red-ui-button" id="cerebrum-mcp-generate-token"><i class="fa fa-refresh"></i> <span data-i18n="cerebrumUltimate.buttons.mcpGenerateToken"></span></button>
+                </div>
+                <div class="form-row"><p data-i18n="cerebrumUltimate.mcp.tokenHint"></p></div>
+                <div class="form-row">
+                    <label style="width:auto"><i class="fa fa-wrench"></i> <span data-i18n="cerebrumUltimate.mcp.groupsTitle"></span></label>
+                </div>
+                    <div class="form-row" style="margin-bottom:4px;">
+                        <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-states" value="states" style="display:inline-block; width:auto; vertical-align:top;">
+                        <label style="width:auto" for="cerebrum-mcp-group-states">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.mcp.groups.states"></span></label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:4px;">
+                        <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-catalog" value="catalog" style="display:inline-block; width:auto; vertical-align:top;">
+                        <label style="width:auto" for="cerebrum-mcp-group-catalog">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.mcp.groups.catalog"></span></label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:4px;">
+                        <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-history" value="history" style="display:inline-block; width:auto; vertical-align:top;">
+                        <label style="width:auto" for="cerebrum-mcp-group-history">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.mcp.groups.history"></span></label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:4px;">
+                        <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-integrations" value="integrations" style="display:inline-block; width:auto; vertical-align:top;">
+                        <label style="width:auto" for="cerebrum-mcp-group-integrations">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.mcp.groups.integrations"></span></label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:4px;">
+                        <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-memory" value="memory" style="display:inline-block; width:auto; vertical-align:top;">
+                        <label style="width:auto" for="cerebrum-mcp-group-memory">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.mcp.groups.memory"></span></label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:4px;">
+                        <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-automations" value="automations" style="display:inline-block; width:auto; vertical-align:top;">
+                        <label style="width:auto" for="cerebrum-mcp-group-automations">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.mcp.groups.automations"></span></label>
+                    </div>
+                    <div class="form-row" style="margin-bottom:4px;">
+                        <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-cameras" value="cameras" style="display:inline-block; width:auto; vertical-align:top;">
+                        <label style="width:auto" for="cerebrum-mcp-group-cameras">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.mcp.groups.cameras"></span></label>
+                    </div>
+                <div class="form-row"><p data-i18n="cerebrumUltimate.mcp.readOnlyHint"></p></div>
+                <div class="form-row">
+                    <label style="width:auto"><i class="fa fa-link"></i> <span data-i18n="cerebrumUltimate.mcp.endpoint"></span></label>
+                    <div><code id="cerebrum-mcp-url"></code></div>
+                    <div style="margin-top:4px;"><span data-i18n="cerebrumUltimate.mcp.endpointNode"></span> <code id="cerebrum-mcp-url-node"></code></div>
+                </div>
+                <div class="form-row">
+                    <label style="width:auto"><i class="fa fa-terminal"></i> <span data-i18n="cerebrumUltimate.mcp.claudeCode"></span></label>
+                    <pre id="cerebrum-mcp-command" style="white-space:pre-wrap; word-break:break-all; user-select:all;"></pre>
                 </div>
             </div>
         </div>

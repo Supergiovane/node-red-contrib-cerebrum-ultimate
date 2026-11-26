@@ -3,6 +3,7 @@
 const CEREBRUM_INTEGRATION_CONTRACT_VERSION = 1
 const CEREBRUM_INTEGRATION_MAX_OPERATIONS = 32
 const CEREBRUM_INTEGRATION_SCHEMA_MAX_BYTES = 12000
+const CEREBRUM_INTEGRATION_DESCRIPTION_MAX_CHARS = 1000
 
 const text = (value, max = 240) => Array.from(String(value === undefined || value === null ? '' : value))
   .map(character => {
@@ -24,6 +25,8 @@ const objectIdSchema = Object.freeze({ type: 'string', minLength: 1, maxLength: 
 const STANDARD_OPERATIONS = Object.freeze({
   events: Object.freeze({
     id: 'events',
+    title: 'Subscribe to events',
+    description: 'Live event stream of the integration (state changes and notifications).',
     method: 'subscribe',
     effect: 'observe',
     requiresAuthorization: false,
@@ -32,6 +35,8 @@ const STANDARD_OPERATIONS = Object.freeze({
   }),
   'list-entities': Object.freeze({
     id: 'list-entities',
+    title: 'List entities',
+    description: 'List every device, sensor or entity this integration exposes, with its identifier and current state when available.',
     method: 'listEntities',
     effect: 'read',
     requiresAuthorization: false,
@@ -40,6 +45,8 @@ const STANDARD_OPERATIONS = Object.freeze({
   }),
   'read-entity': Object.freeze({
     id: 'read-entity',
+    title: 'Read entity',
+    description: 'Read the current state and attributes of one entity, identified by its exact objectId.',
     method: 'getEntity',
     effect: 'read',
     requiresAuthorization: false,
@@ -48,6 +55,8 @@ const STANDARD_OPERATIONS = Object.freeze({
   }),
   'list-services': Object.freeze({
     id: 'list-services',
+    title: 'List services',
+    description: 'List the services or commands this integration supports.',
     method: 'listServices',
     effect: 'read',
     requiresAuthorization: false,
@@ -56,6 +65,8 @@ const STANDARD_OPERATIONS = Object.freeze({
   }),
   'write-entity': Object.freeze({
     id: 'write-entity',
+    title: 'Write entity',
+    description: 'Change the state of one entity (switch, dim, open, set a value). Physical effect: requires authorization and confirmation.',
     method: 'callService',
     effect: 'write',
     requiresAuthorization: true,
@@ -73,6 +84,8 @@ const STANDARD_OPERATIONS = Object.freeze({
   }),
   'list-cameras': Object.freeze({
     id: 'list-cameras',
+    title: 'List cameras',
+    description: 'List the cameras with their names, identifiers, online status and detection capabilities.',
     method: 'listCameras',
     effect: 'read',
     requiresAuthorization: false,
@@ -81,6 +94,8 @@ const STANDARD_OPERATIONS = Object.freeze({
   }),
   'camera-snapshot': Object.freeze({
     id: 'camera-snapshot',
+    title: 'Camera snapshot',
+    description: 'Take a current still image from one camera.',
     method: 'takeSnapshot',
     effect: 'read',
     requiresAuthorization: false,
@@ -94,6 +109,8 @@ const STANDARD_OPERATIONS = Object.freeze({
   }),
   'query-camera-events': Object.freeze({
     id: 'query-camera-events',
+    title: 'Query camera events',
+    description: 'Search past camera events (motion, ring, smart detections) by camera, type and time range.',
     method: 'queryEvents',
     effect: 'read',
     requiresAuthorization: false,
@@ -114,6 +131,8 @@ const STANDARD_OPERATIONS = Object.freeze({
   }),
   'camera-event-snapshot': Object.freeze({
     id: 'camera-event-snapshot',
+    title: 'Camera event snapshot',
+    description: 'Fetch the still image recorded with one past camera event.',
     method: 'takeEventSnapshot',
     effect: 'read',
     requiresAuthorization: false,
@@ -155,6 +174,8 @@ const normalizeCerebrumIntegrationOperation = value => {
     id,
     method,
     effect,
+    title: text(source.title || (standard && standard.title) || id, 120),
+    description: text(source.description || (standard && standard.description), CEREBRUM_INTEGRATION_DESCRIPTION_MAX_CHARS),
     requiresAuthorization: effect === 'write' || source.requiresAuthorization === true || !!(standard && standard.requiresAuthorization),
     requiresConfirmation: effect === 'write' || source.requiresConfirmation === true || !!(standard && standard.requiresConfirmation),
     schema
@@ -190,9 +211,16 @@ const readProviderValue = (provider, key) => {
 }
 
 const inferCerebrumProviderOperations = (provider, manifest) => {
+  const declared = (manifest && manifest.operations) || []
+  // A provider may describe a standard operation in its own words (what the
+  // model reads), but never change its method, effect, schema or safeguards.
+  const describedStandard = operation => {
+    const own = declared.find(candidate => candidate && candidate.id === operation.id)
+    return own ? { ...operation, title: own.title || operation.title, description: own.description || operation.description } : operation
+  }
   const candidates = [
-    ...Object.values(STANDARD_OPERATIONS).filter(operation => typeof readProviderValue(provider, operation.method) === 'function'),
-    ...((manifest && manifest.operations) || []).filter(operation => typeof readProviderValue(provider, operation.method) === 'function')
+    ...Object.values(STANDARD_OPERATIONS).filter(operation => typeof readProviderValue(provider, operation.method) === 'function').map(describedStandard),
+    ...declared.filter(operation => !STANDARD_OPERATIONS[operation.id] && typeof readProviderValue(provider, operation.method) === 'function')
   ]
   const seen = new Set()
   return candidates.map(normalizeCerebrumIntegrationOperation).filter(operation => {

@@ -19,6 +19,8 @@ const { createCerebrumAutomationRuntime } = require('./utils/cerebrumAutomationR
 const { hasCerebrumTransientMessageOrigin } = require('./utils/cerebrumTransientMessageOrigins')
 const { automationActionSchema, automationContract, routineAuthoringGuidance, executeAutomationAction } = require('./utils/cerebrumAutomationTool')
 const { createCerebrumLlmPolicy } = require('./utils/cerebrumLlmPolicy')
+const { createCerebrumMcpServer, createCerebrumMcpHttpHandler } = require('./utils/cerebrumMcpServer')
+const { buildCerebrumMcpInstructions, buildCerebrumMcpTools, normalizeCerebrumMcpToolGroups } = require('./utils/cerebrumMcpTools')
 const { buildCerebrumOllamaChatBody, buildCerebrumAnthropicMessagesBody, buildCerebrumOpenAiResponsesBody, buildCerebrumOpenAiCompatibleChatBody, withCerebrumJsonSchemaResponseFormat } = require('./utils/cerebrumLlmProviders')
 const { runCerebrumAutomationAssistant } = require('./utils/cerebrumAutomationAssistant')
 const { createCerebrumFunctionGenerator, registerCerebrumFunctionRoutes } = require('./utils/cerebrumFunctionAssistant')
@@ -424,6 +426,18 @@ const measureCerebrumPromptContext = ({ body, provider, model } = {}) => {
 }
 
 let adminEndpointsRegistered = false
+let mcpEndpointsRegistered = false
+// Cerebrum node id -> { server, token }. One MCP endpoint per Node-RED
+// instance; with several Cerebrum nodes, /cerebrum/mcp/<node id> selects one.
+const cerebrumMcpEndpoints = new Map()
+const CEREBRUM_MCP_HTTP_PATH = '/cerebrum/mcp'
+const resolveCerebrumMcpEndpoint = req => {
+  const requestedId = String((req.params && req.params.nodeId) || '').trim()
+  if (requestedId) return cerebrumMcpEndpoints.get(requestedId) || { status: 404, message: 'No Cerebrum node with MCP enabled has this id' }
+  if (cerebrumMcpEndpoints.size === 1) return Array.from(cerebrumMcpEndpoints.values())[0]
+  if (!cerebrumMcpEndpoints.size) return { status: 404, message: 'MCP is not enabled in any Cerebrum node' }
+  return { status: 409, message: `Several Cerebrum nodes have MCP enabled: use ${CEREBRUM_MCP_HTTP_PATH}/<node id>` }
+}
 const aiRuntimeNodes = new Map()
 const sharedCerebrumHomeMemoryStores = new Map()
 const sharedCerebrumChatContextStores = new Map()
@@ -5935,6 +5949,13 @@ module.exports = function (RED) {
       nodeWireEdges: []
   })
 
+  if (!mcpEndpointsRegistered && RED.httpNode && typeof RED.httpNode.all === 'function') {
+    mcpEndpointsRegistered = true
+    const mcpHandler = createCerebrumMcpHttpHandler({ resolveEndpoint: resolveCerebrumMcpEndpoint })
+    RED.httpNode.all(CEREBRUM_MCP_HTTP_PATH, mcpHandler)
+    RED.httpNode.all(`${CEREBRUM_MCP_HTTP_PATH}/:nodeId`, mcpHandler)
+  }
+
   if (!adminEndpointsRegistered) {
     adminEndpointsRegistered = true
 
@@ -7255,6 +7276,8 @@ module.exports = function (RED) {
     node.etsReadOnlyGAs = Array.isArray(config.etsReadOnlyGAs) ? config.etsReadOnlyGAs.map(normalizeAreaText).filter(Boolean) : []
     node.webAccessEnabled = config.webAccessEnabled !== undefined ? coerceBoolean(config.webAccessEnabled) : false
     node.webMaxCallsPerHour = normalizeCerebrumWebMaxCallsPerHour(config.webMaxCallsPerHour)
+    node.mcpEnabled = config.mcpEnabled === true || config.mcpEnabled === 'true'
+    node.mcpToolGroups = normalizeCerebrumMcpToolGroups(config.mcpToolGroups)
     node.chatAdapterPreset = String(config.chatAdapterPreset || 'none')
     const configuredChatPreset = CEREBRUM_CHAT_ADAPTER_MAPPINGS.find(item => item.id === node.chatAdapterPreset)
     node.chatInputCode = String(config.chatInputCode || (configuredChatPreset && configuredChatPreset.inputCode) || '')
@@ -9700,6 +9723,78 @@ module.exports = function (RED) {
         return null
       }
     }
+
+    // MCP: publish Cerebrum's read-only tools to external AI clients. Every
+    // source is read at call time, so tools follow the live configuration.
+    const getMcpExposedKnxGas = () => new Set(getGaCatalogSnapshot().map(item => String(item && item.ga || '').trim()).filter(Boolean))
+    const startCerebrumMcpServer = () => {
+      cerebrumMcpEndpoints.delete(node.id)
+      if (!node.mcpEnabled) return
+      const token = String((node.credentials && node.credentials.mcpToken) || '').trim()
+      if (token.length < 24) {
+        node.warn('Cerebrum MCP server not started: generate an access token in the node settings.')
+        return
+      }
+      const server = createCerebrumMcpServer({
+        serverInfo: { name: 'cerebrum-ultimate', title: `Cerebrum Ultimate (${node.name})`, version: String(require('../package.json').version || '') },
+        instructions: buildCerebrumMcpInstructions,
+        listTools: () => buildCerebrumMcpTools({
+          groups: node.mcpToolGroups,
+          getStates: () => {
+            const exposedGas = getMcpExposedKnxGas()
+            const now = nowMs()
+            return ((node._homeMemory && node._homeMemory.states) || [])
+              .filter(state => state.source !== 'knx' || exposedGas.has(String(state.objectId || '').trim()))
+              .map(state => ({ ...state, fresh: !!state.verifiedAt && Date.parse(state.verifiedAt) >= Date.parse(state.changedAt || state.verifiedAt) && now - Date.parse(state.verifiedAt) <= Math.max(60, Number(state.refreshIntervalSeconds) || 10800) * 1000 }))
+          },
+          getCatalog: () => getGaCatalogSnapshot(),
+          historyAvailable: () => node.historyStoreToDisk === true && !!node.serverKNX,
+          queryHistory: action => {
+            const exposedGas = getMcpExposedKnxGas()
+            return executeCerebrumHistoryAction({
+              action,
+              nowTs: nowMs(),
+              retentionDays: node.historyStoreRetentionDays,
+              queryArchive: query => loadHistoryQueryFromDisk({
+                ...query,
+                question: '',
+                filter: telegram => exposedGas.has(String(telegram && telegram.destination || '').trim()) && (typeof query.filter !== 'function' || query.filter(telegram) === true)
+              })
+            })
+          },
+          queryMemory: async action => {
+            if (!node._sharedMemoryArchive) throw new Error('The shared household memory is not available.')
+            return node.querySharedMemory({ ...action, maxChars: 24000, limit: 6 })
+          },
+          getAutomationRuntime: () => node._automationRuntime,
+          executeAutomationAction,
+          // Home-automation providers (e.g. Home Assistant) and camera
+          // providers live in two registries; MCP reads both.
+          getRegistry: () => {
+            const registries = [getCerebrumHomeAutomationRegistry(), getCerebrumCameraAdapterRegistry()].filter(registry => registry && registry.adapters instanceof Map && registry.providers instanceof Map)
+            return {
+              adapters: new Map(registries.flatMap(registry => Array.from(registry.adapters))),
+              providers: new Map(registries.flatMap(registry => Array.from(registry.providers)))
+            }
+          },
+          getCameras: () => Array.from(node._cameraCatalog instanceof Map ? node._cameraCatalog.values() : []),
+          getCameraProvider: providerId => node._cameraProviders instanceof Map ? node._cameraProviders.get(providerId) : null
+        }),
+        onToolCall: ({ name, args, status, error, durationMs, context }) => {
+          recordCerebrumOperation({
+            category: 'tool',
+            source: 'mcp',
+            operation: name,
+            status: status === 'succeeded' ? 'succeeded' : 'failed',
+            title: 'External AI client called an MCP tool',
+            summary: error || `${name} (${durationMs} ms)`,
+            details: { arguments: args, status, durationMs, client: context && context.userAgent, remoteAddress: context && context.remoteAddress }
+          })
+        }
+      })
+      cerebrumMcpEndpoints.set(node.id, { server, token })
+    }
+    startCerebrumMcpServer()
 
     const loadCerebrumOperationsFromDisk = ({ fromTs, toTs } = {}) => {
       const out = []
@@ -17893,6 +17988,7 @@ module.exports = function (RED) {
       let autonomyClosed = Promise.resolve()
       try {
         node._closing = true
+        cerebrumMcpEndpoints.delete(node.id)
 
         autonomyClosed = Promise.all([node._automationRuntime?.close()]).catch(error => { try { node.sysLogger?.warn(`Autonomous memory close: ${error.message || error}`) } catch (logError) { /* ignore */ } })
         if (node._timerEmit) clearInterval(node._timerEmit)
@@ -18307,7 +18403,8 @@ module.exports = function (RED) {
     credentials: {
       llmApiKey: { type: 'password' },
       unifiHistoryUsername: { type: 'text' },
-      unifiHistoryPassword: { type: 'password' }
+      unifiHistoryPassword: { type: 'password' },
+      mcpToken: { type: 'password' }
     },
     settings: {
       cerebrumUltimateProviderDefaults: { value: CEREBRUM_EDITOR_PROVIDER_DEFAULTS, exportable: true }

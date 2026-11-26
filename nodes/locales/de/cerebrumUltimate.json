@@ -14,7 +14,8 @@
       "llmConnection": "KI-Assistent-Verbindung",
       "chatAdapter": "Cerebrum-Pins für Ein- und Ausgang",
       "homeIntelligence": "KI-Erziehung & Gedächtnis",
-      "advanced": "Anbieter & Grenzen"
+      "advanced": "Anbieter & Grenzen",
+      "mcpServer": "MCP-Server (externe KI-Clients)"
     },
     "properties": {
       "server": "Gateway",
@@ -42,7 +43,9 @@
       "chatInputCode": "Eingangszuordnung (Nachricht → Cerebrum)",
       "chatOutputCode": "Ausgangszuordnung (Cerebrum → Nachricht)",
       "aiEducation": "KI-Erziehung (vom Benutzer verwaltet)",
-      "historyRetentionDays": "Verlauf aufbewahren (Tage)"
+      "historyRetentionDays": "Verlauf aufbewahren (Tage)",
+      "mcpEnabled": "Cerebrum als MCP-Server veröffentlichen",
+      "mcpToken": "Zugriffstoken"
     },
     "outputs": {
       "summary": "Zusammenfassung/Statistik",
@@ -241,7 +244,26 @@
       "etsSelectAll": "Alle auswählen",
       "etsSelectNone": "Alle abwählen",
       "etsReadOnlyAll": "Nur lesen setzen",
-      "etsReadOnlyNone": "Nur lesen entfernen"
+      "etsReadOnlyNone": "Nur lesen entfernen",
+      "mcpGenerateToken": "Erzeugen"
+    },
+    "mcp": {
+      "intro": "Ermöglicht KI-Clients wie Claude Desktop, Claude Code oder jedem anderen MCP-Client, Ihr Zuhause über Cerebrum zu lesen. Funktioniert auch, wenn der KI-Assistent oben deaktiviert ist.",
+      "tokenHint": "Clients müssen dieses Token als \"Authorization: Bearer <token>\" senden. Kopieren Sie es vor dem Klick auf Fertig: nach dem Speichern wird es ausgeblendet. Falls verloren, erzeugen Sie ein neues.",
+      "groupsTitle": "Zu veröffentlichende Tools",
+      "readOnlyHint": "Alle Tools sind schreibgeschützt: MCP-Clients können keine Geräte bedienen, Routinen ändern oder den Speicher verändern. Sichtbar sind nur die in den ETS-Zugriffseinstellungen freigegebenen KNX-Gruppenadressen.",
+      "endpoint": "Endpunkt (POST)",
+      "endpointNode": "Bei mehreren Cerebrum-Nodes:",
+      "claudeCode": "Zu Claude Code hinzufügen",
+      "groups": {
+        "states": "Gerätezustände (alle Integrationen)",
+        "catalog": "KNX-ETS-Katalog",
+        "history": "KNX-Telegrammverlauf",
+        "integrations": "Verbundene Integrationen (Home Assistant, …)",
+        "memory": "Haushaltsspeicher und frühere Gespräche (privat)",
+        "automations": "JavaScript-Routinen (Quellcode)",
+        "cameras": "Kameras und Schnappschüsse (Bilder, privat)"
+      }
     }
   }
 }

@@ -85,4 +85,20 @@ describe('Cerebrum integration capability contract', () => {
     expect(snapshot.adapters.map(adapter => adapter.id)).to.deep.equal(['valid'])
     expect(snapshot.providers[0].operations.map(operation => operation.id)).to.deep.equal(['custom-read'])
   })
+
+  it('uses the provider description of standard operations without changing their safeguards', () => {
+    const registry = {
+      adapters: new Map([['alarm', {
+        id: 'alarm',
+        operations: [
+          { id: 'list-entities', description: 'Alarm panels and zones' },
+          { id: 'write-entity', effect: 'read', description: 'Arm the alarm' }
+        ]
+      }]]),
+      providers: new Map([['alarm:1', { id: 'alarm:1', adapterId: 'alarm', connected: true, ready: true, listEntities () {}, callService () {} }]])
+    }
+    const operations = inspectCerebrumIntegrationRegistry(registry).providers[0].operations
+    expect(operations.find(operation => operation.id === 'list-entities')).to.include({ description: 'Alarm panels and zones', effect: 'read', method: 'listEntities' })
+    expect(operations.find(operation => operation.id === 'write-entity')).to.include({ description: 'Arm the alarm', effect: 'write', requiresConfirmation: true, requiresAuthorization: true })
+  })
 })

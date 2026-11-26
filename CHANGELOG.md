@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New **MCP server**: Cerebrum can publish your home to Claude Desktop, Claude Code and other MCP clients at `/cerebrum/mcp` on Node-RED's HTTP server. It is off by default, requires an access token generated in the node settings and is read-only: device states across integrations, the KNX ETS catalog and telegram history, and connected integrations by default; household memory, JavaScript routines and cameras on request. Only KNX group addresses selected in ETS Access are visible, and every call is recorded in the operations log. See the [MCP server guide](https://www.maxsupervibe.com/docs/cerebrum-ultimate/).
+- Integration operations can now carry a `title` and a `description`, which MCP clients show to their model. The standard operations have descriptions; a provider can describe them in its own words but cannot change their method, effect or safeguards. Existing integrations keep working unchanged.
+- New `nodes/utils/cerebrumIntegration.js`: a dependency-free helper that other Node-RED packages copy to publish their devices to Cerebrum, read-only. Hue, Matter, Alarm, SIA, Hikvision, AlfaSinapsi and UniFi Ultimate use it; their states reach Cerebrum's chat, history, JavaScript routines and the MCP server.
+
 ## 1.0.7 - 2026-11-25
 
 - Fix the editor's **flow generator** and **test plan generator**, which failed with "LLM calls are allowed only during a user chat…". These requests come from the user through the editor, so they are now authorized as user chat, as the function generator already was.

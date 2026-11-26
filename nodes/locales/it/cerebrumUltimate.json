@@ -14,7 +14,8 @@
       "llmConnection": "Connessione Assistente AI",
       "chatAdapter": "PIN di ingresso e uscita Cerebrum",
       "homeIntelligence": "Educazione AI e memoria",
-      "advanced": "Provider e limiti"
+      "advanced": "Provider e limiti",
+      "mcpServer": "Server MCP (client AI esterni)"
     },
     "properties": {
       "server": "Gateway",
@@ -42,7 +43,9 @@
       "chatInputCode": "Mappatura ingresso (messaggio → Cerebrum)",
       "chatOutputCode": "Mappatura uscita (Cerebrum → messaggio)",
       "aiEducation": "Educazione AI (gestita dall'utente)",
-      "historyRetentionDays": "Conservazione storico (giorni)"
+      "historyRetentionDays": "Conservazione storico (giorni)",
+      "mcpEnabled": "Pubblica Cerebrum come server MCP",
+      "mcpToken": "Token di accesso"
     },
     "outputs": {
       "summary": "Summary/Statistiche",
@@ -95,7 +98,8 @@
       "etsSelectAll": "Seleziona tutti",
       "etsSelectNone": "Deseleziona tutti",
       "etsReadOnlyAll": "Imposta sola lettura",
-      "etsReadOnlyNone": "Togli sola lettura"
+      "etsReadOnlyNone": "Togli sola lettura",
+      "mcpGenerateToken": "Genera"
     },
     "messages": {
       "webAccessHint": "Il modello sceglie semanticamente questo tool Web generale per ogni richiesta chiara a Cerebrum o pianificata. Se manca un dettaglio essenziale, chiede chiarimenti all’utente prima della ricerca; non vengono usati polling in background, parole chiave o classificatori d’intento. I siti esterni e il servizio di ricerca ricevono la query e l’IP pubblico del server. Dati privati KNX, telecamere, conversazioni, memoria e credenziali non vengono mai aggiunti automaticamente.",
@@ -244,6 +248,24 @@
         "eventsTitle": "Eventi:",
         "patternsTitle": "Pattern (sequenze ricorrenti):",
         "patternItem": "{{from}} → {{to}}  ({{count}} volte entro {{withinMs}}ms)"
+      }
+    },
+    "mcp": {
+      "intro": "Permette a client AI come Claude Desktop, Claude Code o qualsiasi altro client MCP di leggere la casa tramite Cerebrum. Funziona anche quando l’assistente AI qui sopra è disattivato.",
+      "tokenHint": "I client devono inviare questo token come \"Authorization: Bearer <token>\". Copialo prima di premere Fine: dopo il salvataggio viene nascosto. Se lo perdi, generane uno nuovo.",
+      "groupsTitle": "Tool da pubblicare",
+      "readOnlyHint": "Tutti i tool sono in sola lettura: i client MCP non possono comandare dispositivi, modificare routine o cambiare la memoria. Sono visibili solo gli indirizzi di gruppo KNX esposti nelle impostazioni di accesso ETS.",
+      "endpoint": "Endpoint (POST)",
+      "endpointNode": "Con più nodi Cerebrum:",
+      "claudeCode": "Aggiungilo a Claude Code",
+      "groups": {
+        "states": "Stato dei dispositivi (tutte le integrazioni)",
+        "catalog": "Catalogo ETS KNX",
+        "history": "Storico dei telegrammi KNX",
+        "integrations": "Integrazioni collegate (Home Assistant, …)",
+        "memory": "Memoria della casa e conversazioni passate (privato)",
+        "automations": "Routine JavaScript (codice sorgente)",
+        "cameras": "Telecamere e istantanee (immagini, privato)"
       }
     }
   }

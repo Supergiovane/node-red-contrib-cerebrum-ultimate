@@ -14,7 +14,8 @@
       "llmConnection": "AI Assistant Connection",
       "chatAdapter": "Cerebrum input and output pins",
       "homeIntelligence": "AI Education & memory",
-      "advanced": "Provider & limits"
+      "advanced": "Provider & limits",
+      "mcpServer": "MCP server (external AI clients)"
     },
     "properties": {
       "server": "Gateway",
@@ -42,7 +43,9 @@
       "chatInputCode": "Input mapping (message → Cerebrum)",
       "chatOutputCode": "Output mapping (Cerebrum → message)",
       "aiEducation": "AI Education (user managed)",
-      "historyRetentionDays": "History retention (days)"
+      "historyRetentionDays": "History retention (days)",
+      "mcpEnabled": "Publish Cerebrum as an MCP server",
+      "mcpToken": "Access token"
     },
     "outputs": {
       "summary": "Summary/Stats",
@@ -95,7 +98,8 @@
       "etsSelectAll": "Select all",
       "etsSelectNone": "Select none",
       "etsReadOnlyAll": "Set read only",
-      "etsReadOnlyNone": "Clear read only"
+      "etsReadOnlyNone": "Clear read only",
+      "mcpGenerateToken": "Generate"
     },
     "messages": {
       "webAccessHint": "The model chooses this general Web tool semantically for each clear Cerebrum or scheduled request. If essential scope is ambiguous, it asks the user before searching; no background polling, keywords or intent classifiers are used. External sites and the search service receive the query and this server’s public IP. Private KNX, camera, conversation, memory and credential data are never added automatically.",
@@ -244,6 +248,24 @@
         "eventsTitle": "Events:",
         "patternsTitle": "Patterns (recurring sequences):",
         "patternItem": "{{from}} → {{to}}  ({{count}} times within {{withinMs}}ms)"
+      }
+    },
+    "mcp": {
+      "intro": "Lets AI clients such as Claude Desktop, Claude Code or any other MCP client read your home through Cerebrum. It works even when the AI assistant above is disabled.",
+      "tokenHint": "Clients must send this token as \"Authorization: Bearer <token>\". Copy it before you click Done: once saved it is hidden. If you lose it, generate a new one.",
+      "groupsTitle": "Tools to publish",
+      "readOnlyHint": "Every tool is read-only: MCP clients cannot operate devices, change routines or modify memory. Only KNX group addresses exposed in the ETS access settings are visible.",
+      "endpoint": "Endpoint (POST)",
+      "endpointNode": "With several Cerebrum nodes:",
+      "claudeCode": "Add it to Claude Code",
+      "groups": {
+        "states": "Device states (all integrations)",
+        "catalog": "KNX ETS catalog",
+        "history": "KNX telegram history",
+        "integrations": "Connected integrations (Home Assistant, …)",
+        "memory": "Household memory and past conversations (private)",
+        "automations": "JavaScript routines (source code)",
+        "cameras": "Cameras and snapshots (images, private)"
       }
     }
   }
