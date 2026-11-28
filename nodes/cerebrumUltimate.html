@@ -1445,6 +1445,9 @@
             $(".cerebrum-mcp-group").each(function () {
                 $(this).prop("checked", mcpGroups.indexOf($(this).val()) !== -1);
             });
+            const toggleMcpControlHint = () => $("#cerebrum-mcp-control-hint").toggle($("#cerebrum-mcp-group-control").prop("checked") === true);
+            $("#cerebrum-mcp-group-control").on("change", toggleMcpControlHint);
+            toggleMcpControlHint();
             const mcpRoot = String((RED.settings && RED.settings.httpNodeRoot) || "/").replace(/\/+$/, "");
             const mcpUrl = window.location.origin + mcpRoot + "/cerebrum/mcp";
             $("#cerebrum-mcp-url").text(mcpUrl);
@@ -1841,6 +1844,11 @@
                         <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-cameras" value="cameras" style="display:inline-block; width:auto; vertical-align:top;">
                         <label style="width:auto" for="cerebrum-mcp-group-cameras">&nbsp;&nbsp;<span data-i18n="cerebrumUltimate.mcp.groups.cameras"></span></label>
                     </div>
+                    <div class="form-row" style="margin-bottom:4px;">
+                        <input type="checkbox" class="cerebrum-mcp-group" id="cerebrum-mcp-group-control" value="control" style="display:inline-block; width:auto; vertical-align:top;">
+                        <label style="width:auto" for="cerebrum-mcp-group-control">&nbsp;&nbsp;<i class="fa fa-exclamation-triangle"></i> <span data-i18n="cerebrumUltimate.mcp.groups.control"></span></label>
+                    </div>
+                    <div class="form-row" id="cerebrum-mcp-control-hint"><p data-i18n="cerebrumUltimate.mcp.controlHint"></p></div>
                 <div class="form-row"><p data-i18n="cerebrumUltimate.mcp.readOnlyHint"></p></div>
                 <div class="form-row">
                     <label style="width:auto"><i class="fa fa-link"></i> <span data-i18n="cerebrumUltimate.mcp.endpoint"></span></label>

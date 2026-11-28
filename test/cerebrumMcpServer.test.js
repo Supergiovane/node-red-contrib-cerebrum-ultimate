@@ -20,6 +20,8 @@ const {
   CEREBRUM_MCP_DEFAULT_TOOL_GROUPS,
   CEREBRUM_MCP_TOOL_GROUPS,
   buildCerebrumMcpTools,
+  createCerebrumMcpWriteLimiter,
+  isCerebrumMcpSecurityTarget,
   normalizeCerebrumMcpToolGroups
 } = require('../nodes/utils/cerebrumMcpTools')
 const { normalizeCerebrumIntegrationOperation, STANDARD_OPERATIONS } = require('../nodes/utils/cerebrumIntegrationContract')
@@ -179,7 +181,7 @@ describe('Cerebrum MCP tools', () => {
     return response.result
   }
 
-  it('publishes only the allowlisted groups, and every tool is read-only', () => {
+  it('publishes only the allowlisted groups, and only control tools have physical effects', () => {
     expect(normalizeCerebrumMcpToolGroups(undefined)).to.deep.equal(CEREBRUM_MCP_DEFAULT_TOOL_GROUPS)
     expect(normalizeCerebrumMcpToolGroups(['memory', 'bogus', 'memory'])).to.deep.equal(['memory'])
     expect(normalizeCerebrumMcpToolGroups([])).to.deep.equal([])
@@ -190,8 +192,11 @@ describe('Cerebrum MCP tools', () => {
       historyAvailable: () => true,
       getAutomationRuntime: () => ({})
     })
-    expect(all.map(tool => tool.name)).to.deep.equal(['home_list_states', 'knx_catalog', 'knx_history', 'integrations_list', 'integration_read', 'cerebrum_memory', 'cerebrum_automations', 'camera_list', 'camera_snapshot'])
-    all.forEach(tool => expect(tool.annotations.readOnlyHint, tool.name).to.equal(true))
+    expect(all.map(tool => tool.name)).to.deep.equal(['home_list_states', 'knx_catalog', 'knx_history', 'integrations_list', 'integration_read', 'cerebrum_memory', 'cerebrum_automations', 'camera_list', 'camera_snapshot', 'integration_write'])
+    all.forEach(tool => expect(tool.annotations.readOnlyHint, tool.name).to.equal(tool.group !== 'control'))
+    all.filter(tool => tool.group === 'control').forEach(tool => expect(tool.annotations.destructiveHint, tool.name).to.equal(true))
+    // Control is never on by default.
+    expect(CEREBRUM_MCP_DEFAULT_TOOL_GROUPS).to.not.include('control')
     expect(all.find(tool => tool.name === 'cerebrum_memory').inputSchema.properties.operation.enum).to.deep.equal(['search', 'get'])
     expect(all.find(tool => tool.name === 'cerebrum_automations').inputSchema.properties.operation.enum).to.deep.equal(['list', 'get'])
     // Unavailable sources hide their tools instead of failing at call time.
@@ -249,6 +254,99 @@ describe('Cerebrum MCP tools', () => {
     expect(written).to.deep.equal([])
   })
 
+  it('writes only writable, non-security KNX addresses through the node writer', async () => {
+    const catalog = [
+      { ga: '1/1/1', label: 'Luce cucina', dpt: '1.001', area: 'Cucina' },
+      { ga: '1/1/2', label: 'Luce garage', dpt: '1.001', area: 'Garage' },
+      { ga: '2/1/1', label: 'Temperatura soggiorno', dpt: '9.001', readOnly: true },
+      { ga: '3/1/1', label: 'Serratura porta ingresso', dpt: '1.001' }
+    ]
+    const sent = []
+    const writeKnx = async command => { sent.push(command); return { sent: true, ...command } }
+    expect(buildCerebrumMcpTools({ groups: ['control'], getCatalog: () => catalog }).map(tool => tool.name)).to.deep.equal(['integration_write'])
+    const tools = buildCerebrumMcpTools({ groups: ['control'], getCatalog: () => catalog, writeKnx })
+    expect(tools.map(tool => tool.name)).to.deep.equal(['knx_write', 'integration_write'])
+    expect((await call(tools, 'knx_write', { destination: '1/1/1', value: true, reason: 'user asked' })).isError).to.equal(undefined)
+    expect((await call(tools, 'knx_write', { destination: '1/1/2', value: false })).isError).to.equal(undefined)
+    const readOnly = await call(tools, 'knx_write', { destination: '2/1/1', value: 20 })
+    expect(readOnly.isError).to.equal(true)
+    expect(readOnly.content[0].text).to.contain('read-only')
+    const lock = await call(tools, 'knx_write', { destination: '3/1/1', value: true })
+    expect(lock.content[0].text).to.contain('security device')
+    expect((await call(tools, 'knx_write', { destination: '9/9/9', value: true })).content[0].text).to.contain('not exposed')
+    expect(sent).to.deep.equal([{ destination: '1/1/1', value: true, reason: 'user asked' }, { destination: '1/1/2', value: false, reason: '' }])
+  })
+
+  it('limits the rate of commands', async () => {
+    let clock = 0
+    const allowWrite = createCerebrumMcpWriteLimiter(2, () => clock)
+    const tools = buildCerebrumMcpTools({ groups: ['control'], getCatalog: () => [{ ga: '1/1/1', label: 'Luce', dpt: '1.001' }], writeKnx: async () => ({ sent: true }), allowWrite })
+    expect((await call(tools, 'knx_write', { destination: '1/1/1', value: true })).isError).to.equal(undefined)
+    expect((await call(tools, 'knx_write', { destination: '1/1/1', value: false })).isError).to.equal(undefined)
+    expect((await call(tools, 'knx_write', { destination: '1/1/1', value: true })).content[0].text).to.contain('Too many commands')
+    clock += 60 * 1000
+    expect((await call(tools, 'knx_write', { destination: '1/1/1', value: true })).isError).to.equal(undefined)
+  })
+
+  it('runs declared integration write operations with an authorization, never on security integrations', async () => {
+    const calls = []
+    const tts = {
+      id: 'tts-1',
+      adapterId: 'tts-ultimate',
+      title: 'Speakers',
+      connected: true,
+      ready: true,
+      listEntities: async () => [],
+      speak: async request => { calls.push(['speak', request]); return { queued: 1 } }
+    }
+    const ha = {
+      id: 'ha-1',
+      adapterId: 'home-assistant',
+      title: 'Home Assistant',
+      connected: true,
+      ready: true,
+      listEntities: async () => [],
+      callService: async request => { calls.push(['callService', request]) }
+    }
+    const alarm = { id: 'alarm-1', adapterId: 'alarm-ultimate', title: 'Alarm', connected: true, ready: true, listEntities: async () => [], disarm: async () => { calls.push(['disarm']) } }
+    const registry = {
+      adapters: new Map([
+        ['tts-ultimate', { id: 'tts-ultimate', kind: 'audio', operations: [{ id: 'speak', method: 'speak', effect: 'write', description: 'Announce a text', schema: { type: 'object', additionalProperties: false, properties: { text: { type: 'string', minLength: 1, maxLength: 500 } }, required: ['text'] } }] }],
+        ['home-assistant', { id: 'home-assistant' }],
+        ['alarm-ultimate', { id: 'alarm-ultimate', kind: 'security', operations: [{ id: 'disarm', method: 'disarm', effect: 'write' }] }]
+      ]),
+      providers: new Map([['tts-1', tts], ['ha-1', ha], ['alarm-1', alarm]])
+    }
+    const readOnlyList = textOf({ result: await call(buildCerebrumMcpTools({ groups: ['integrations'], getRegistry: () => registry }), 'integrations_list') })
+    readOnlyList.providers.forEach(provider => expect(provider).to.not.have.property('writeOperations'))
+    const tools = buildCerebrumMcpTools({ groups: ['integrations', 'control'], getRegistry: () => registry })
+    const listed = textOf({ result: await call(tools, 'integrations_list') })
+    const byId = Object.fromEntries(listed.providers.map(provider => [provider.providerId, provider]))
+    expect(byId['tts-1'].writeOperations.map(operation => operation.id)).to.deep.equal(['speak'])
+    expect(byId['tts-1'].writeOperations[0].arguments.required).to.deep.equal(['text'])
+    expect(byId['ha-1'].writeOperations.map(operation => operation.id)).to.deep.equal(['write-entity'])
+    expect(byId['alarm-1']).to.not.have.property('writeOperations')
+
+    const spoken = textOf({ result: await call(tools, 'integration_write', { providerId: 'tts-1', operation: 'speak', arguments: { text: 'Cena pronta' } }) })
+    expect(spoken).to.deep.equal({ providerId: 'tts-1', operation: 'speak', done: true, result: { queued: 1 } })
+    await call(tools, 'integration_write', { providerId: 'ha-1', operation: 'write-entity', arguments: { objectId: 'light.garden', operation: 'turn_on' } })
+    expect((await call(tools, 'integration_write', { providerId: 'tts-1', operation: 'speak', arguments: { text: '' } })).content[0].text).to.contain('minLength:text')
+    expect((await call(tools, 'integration_write', { providerId: 'tts-1', operation: 'speak', arguments: { text: 'x', volume: 100 } })).content[0].text).to.contain('unknown:volume')
+    expect((await call(tools, 'integration_write', { providerId: 'ha-1', operation: 'write-entity', arguments: { objectId: 'lock.front_door', operation: 'unlock' } })).content[0].text).to.contain('security device')
+    expect((await call(tools, 'integration_write', { providerId: 'alarm-1', operation: 'disarm' })).content[0].text).to.contain('security integration')
+    expect((await call(tools, 'integration_write', { providerId: 'tts-1', operation: 'list-entities' })).content[0].text).to.contain('Available: speak')
+    const authorization = { confirmed: true, source: 'cerebrumUltimate', channel: 'mcp' }
+    expect(calls).to.deep.equal([
+      ['speak', { text: 'Cena pronta', authorization }],
+      ['callService', { objectId: 'light.garden', operation: 'turn_on', authorization }]
+    ])
+  })
+
+  it('recognizes security devices by whole words in every editor language', () => {
+    ['Porta ingresso', 'Serratura', 'Allarme inserito', 'Garage door', 'Cancello', 'Garagentor', 'Tür Haus', 'Front lock', 'Accesso pedonale', 'Verrou', 'Cerradura', '门锁'].forEach(label => expect(isCerebrumMcpSecurityTarget(label), label).to.equal(true))
+    ;['Luce garage', 'Motor tenda', 'Indoor temperature', 'Portata acqua', 'Block heater', 'Accessori luce', 'Luce cucina', '客厅灯'].forEach(label => expect(isCerebrumMcpSecurityTarget(label), label).to.equal(false))
+  })
+
   it('returns camera snapshots as MCP images', async () => {
     const cameras = [{ id: 'cam-1', name: 'Ingresso', providerId: 'unifi' }, { id: 'cam-2', name: 'Garage', providerId: 'unifi' }]
     const provider = { takeSnapshot: async ({ cameraId }) => ({ data: Buffer.from(`jpeg-${cameraId}`), mediaType: 'image/jpeg' }) }
@@ -285,30 +383,31 @@ describe('Cerebrum node MCP endpoint', () => {
   beforeEach(() => { root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'cerebrum-mcp-test-')) })
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-  const start = (config, credentials) => {
+  const start = (config, credentials, { gateway } = {}) => {
     const httpRoutes = new Map()
     let Constructor
     const warnings = []
+    const sent = []
     const RED = {
       auth: { needsPermission: () => noop },
       httpAdmin: { get: noop, post: noop, use: noop },
       httpNode: { all: (url, handler) => httpRoutes.set(url, handler) },
       settings: { userDir: root, httpAdminRoot: '/' },
       nodes: {
-        getNode: () => undefined,
+        getNode: id => gateway && id === gateway.id ? gateway : undefined,
         getCredentials: () => credentials,
         eachNode: noop,
         registerType: (type, ctor) => { if (type === 'cerebrumUltimate') Constructor = ctor },
         createNode: node => {
           const emitter = new EventEmitter()
-          Object.assign(node, { id: config.id, type: 'cerebrumUltimate', credentials, on: emitter.on.bind(emitter), emit: emitter.emit.bind(emitter), status: noop, warn: message => warnings.push(message), error: noop, send: noop, log: noop })
+          Object.assign(node, { id: config.id, type: 'cerebrumUltimate', credentials, on: emitter.on.bind(emitter), emit: emitter.emit.bind(emitter), status: noop, warn: message => warnings.push(message), error: noop, send: outputs => sent.push(outputs), log: noop })
         }
       },
       util: { cloneMessage: value => JSON.parse(JSON.stringify(value)) }
     }
     load()(RED)
     const node = new Constructor({ type: 'cerebrumUltimate', llmEnabled: false, ...config })
-    return { node, httpRoutes, warnings, close: () => new Promise(resolve => node.emit('close', resolve)) }
+    return { node, httpRoutes, warnings, sent, close: () => new Promise(resolve => node.emit('close', resolve)) }
   }
 
   it('stays off by default and refuses to start without a token', async () => {
@@ -352,6 +451,84 @@ describe('Cerebrum node MCP endpoint', () => {
     } finally { unregister() }
     await instance.close()
     expect((await callHttp(handler, { headers, body: rpc('ping') })).statusCode).to.equal(404)
+  })
+})
+
+describe('Cerebrum node MCP commands', () => {
+  let root
+  const noop = () => {}
+  const runtimePath = require.resolve('../nodes/cerebrumUltimate')
+  beforeEach(() => { root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'cerebrum-mcp-write-test-')) })
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+
+  it('sends a validated KNX write on the KNX output and refuses invalid or read-only ones', async () => {
+    const runtimeModule = new Module(runtimePath, module)
+    runtimeModule.filename = runtimePath
+    runtimeModule.paths = module.paths
+    runtimeModule._compile(fs.readFileSync(runtimePath, 'utf8'), runtimePath)
+    const gateway = {
+      id: 'gw',
+      csv: [
+        { ga: '1/1/1', dpt: '1.001', devicename: 'Casa/Cucina/Luce cucina' },
+        { ga: '1/1/2', dpt: '5.001', devicename: 'Casa/Cucina/Dimmer cucina' },
+        { ga: '2/1/1', dpt: '9.001', devicename: 'Casa/Soggiorno/Temperatura soggiorno' }
+      ],
+      addClient: noop,
+      removeClient: noop
+    }
+    const httpRoutes = new Map()
+    const sent = []
+    let Constructor
+    const token = generateCerebrumMcpToken()
+    const RED = {
+      auth: { needsPermission: () => noop },
+      httpAdmin: { get: noop, post: noop, use: noop },
+      httpNode: { all: (url, handler) => httpRoutes.set(url, handler) },
+      settings: { userDir: root, httpAdminRoot: '/' },
+      nodes: {
+        getNode: id => id === gateway.id ? gateway : undefined,
+        getCredentials: () => ({ mcpToken: token }),
+        eachNode: noop,
+        registerType: (type, ctor) => { if (type === 'cerebrumUltimate') Constructor = ctor },
+        createNode: node => {
+          const emitter = new EventEmitter()
+          Object.assign(node, { id: 'mcp-write', type: 'cerebrumUltimate', credentials: { mcpToken: token }, on: emitter.on.bind(emitter), emit: emitter.emit.bind(emitter), status: noop, warn: noop, error: noop, send: outputs => sent.push(outputs), log: noop })
+        }
+      },
+      util: { cloneMessage: value => JSON.parse(JSON.stringify(value)) }
+    }
+    runtimeModule.exports(RED)
+    const node = new Constructor({
+      type: 'cerebrumUltimate',
+      llmEnabled: false,
+      server: 'gw',
+      mcpEnabled: true,
+      mcpToolGroups: ['catalog', 'control'],
+      etsExposeConfigured: true,
+      etsExposedGAs: ['1/1/1', '1/1/2', '2/1/1'],
+      etsReadOnlyGAs: ['2/1/1']
+    })
+    try {
+      const handler = httpRoutes.get('/cerebrum/mcp')
+      const headers = { authorization: `Bearer ${token}` }
+      const list = await callHttp(handler, { headers, body: rpc('tools/list') })
+      expect(list.body.result.tools.map(tool => tool.name)).to.deep.equal(['knx_catalog', 'knx_write', 'integration_write'])
+      const init = await callHttp(handler, { headers, body: rpc('initialize', { protocolVersion: '2025-06-18' }) })
+      expect(init.body.result.instructions).to.contain('knx_write').and.not.contain('cannot operate devices')
+      const write = await callHttp(handler, { headers, body: rpc('tools/call', { name: 'knx_write', arguments: { destination: '1/1/1', value: 'on', reason: 'Accendi la luce' } }) })
+      expect(write.body.result.isError).to.equal(undefined)
+      expect(textOf(write.body)).to.include({ sent: true, destination: '1/1/1', dpt: '1.001', value: true })
+      const knxMessages = sent.map(outputs => outputs[3]).filter(Boolean).flat()
+      expect(knxMessages).to.have.length(1)
+      expect(knxMessages[0]).to.include({ destination: '1/1/1', payload: true })
+      const invalid = await callHttp(handler, { headers, body: rpc('tools/call', { name: 'knx_write', arguments: { destination: '1/1/2', value: 'tanto' } }) })
+      expect(invalid.body.result.isError).to.equal(true)
+      const readOnly = await callHttp(handler, { headers, body: rpc('tools/call', { name: 'knx_write', arguments: { destination: '2/1/1', value: 22 } }) })
+      expect(readOnly.body.result.content[0].text).to.contain('read-only')
+      expect(sent.map(outputs => outputs[3]).filter(Boolean).flat()).to.have.length(1)
+    } finally {
+      await new Promise(resolve => node.emit('close', resolve))
+    }
   })
 })
 

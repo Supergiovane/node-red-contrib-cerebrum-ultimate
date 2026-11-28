@@ -251,7 +251,7 @@
       "intro": "Permite que clientes de IA como Claude Desktop, Claude Code o cualquier otro cliente MCP lean su casa a través de Cerebrum. Funciona aunque el asistente de IA de arriba esté desactivado.",
       "tokenHint": "Los clientes deben enviar este token como \"Authorization: Bearer <token>\". Cópielo antes de pulsar Hecho: una vez guardado queda oculto. Si lo pierde, genere uno nuevo.",
       "groupsTitle": "Herramientas a publicar",
-      "readOnlyHint": "Todas las herramientas son de solo lectura: los clientes MCP no pueden accionar dispositivos, cambiar rutinas ni modificar la memoria. Solo son visibles las direcciones de grupo KNX expuestas en los ajustes de acceso ETS.",
+      "readOnlyHint": "Todas las herramientas son de solo lectura salvo que active el Control de dispositivos: los clientes MCP no pueden cambiar rutinas ni modificar la memoria. Solo son visibles las direcciones de grupo KNX expuestas en los ajustes de acceso ETS.",
       "endpoint": "Endpoint (POST)",
       "endpointNode": "Con varios nodos Cerebrum:",
       "claudeCode": "Añadirlo a Claude Code",
@@ -262,8 +262,10 @@
         "integrations": "Integraciones conectadas (Home Assistant, …)",
         "memory": "Memoria del hogar y conversaciones pasadas (privado)",
         "automations": "Rutinas JavaScript (código fuente)",
-        "cameras": "Cámaras e instantáneas (imágenes, privado)"
-      }
+        "cameras": "Cámaras e instantáneas (imágenes, privado)",
+        "control": "Control de dispositivos: comandos KNX y operaciones de las integraciones (efectos físicos)"
+      },
+      "controlHint": "Los clientes MCP pueden accionar dispositivos: las direcciones de grupo KNX que el acceso ETS deja escribibles (las de solo lectura se rechazan) y las operaciones de escritura que declaran las integraciones (por ejemplo luces de Home Assistant, anuncios de TTS Ultimate). Alarmas, cerraduras, puertas y portones se rechazan siempre. El cliente le pide aprobar cada comando; como máximo 30 comandos por minuto, cada uno registrado en el registro de operaciones. Los comandos KNX salen por la salida KNX de Cerebrum, como en el chat."
     }
   }
 }

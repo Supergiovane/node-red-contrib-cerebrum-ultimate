@@ -251,7 +251,7 @@
       "intro": "Permet aux clients IA comme Claude Desktop, Claude Code ou tout autre client MCP de lire votre maison via Cerebrum. Fonctionne même lorsque l’assistant IA ci-dessus est désactivé.",
       "tokenHint": "Les clients doivent envoyer ce jeton sous la forme \"Authorization: Bearer <token>\". Copiez-le avant de cliquer sur Terminé : une fois enregistré, il est masqué. En cas de perte, générez-en un nouveau.",
       "groupsTitle": "Outils à publier",
-      "readOnlyHint": "Tous les outils sont en lecture seule : les clients MCP ne peuvent pas commander d’appareils, modifier des routines ni changer la mémoire. Seules les adresses de groupe KNX exposées dans les réglages d’accès ETS sont visibles.",
+      "readOnlyHint": "Tous les outils sont en lecture seule, sauf si vous activez la Commande des appareils : les clients MCP ne peuvent pas modifier les routines ni changer la mémoire. Seules les adresses de groupe KNX exposées dans les réglages d’accès ETS sont visibles.",
       "endpoint": "Point d’accès (POST)",
       "endpointNode": "Avec plusieurs nœuds Cerebrum :",
       "claudeCode": "L’ajouter à Claude Code",
@@ -262,8 +262,10 @@
         "integrations": "Intégrations connectées (Home Assistant, …)",
         "memory": "Mémoire du foyer et conversations passées (privé)",
         "automations": "Routines JavaScript (code source)",
-        "cameras": "Caméras et instantanés (images, privé)"
-      }
+        "cameras": "Caméras et instantanés (images, privé)",
+        "control": "Commande des appareils : commandes KNX et opérations des intégrations (effets physiques)"
+      },
+      "controlHint": "Les clients MCP peuvent commander les appareils : les adresses de groupe KNX que l’accès ETS laisse modifiables (celles en lecture seule sont refusées) et les opérations d’écriture déclarées par les intégrations (par exemple les lumières Home Assistant, les annonces TTS Ultimate). Alarmes, serrures, portes et portails sont toujours refusés. Le client vous demande d’approuver chaque commande ; au plus 30 commandes par minute, chacune enregistrée dans le journal des opérations. Les commandes KNX sortent par la sortie KNX de Cerebrum, comme dans le chat."
     }
   }
 }

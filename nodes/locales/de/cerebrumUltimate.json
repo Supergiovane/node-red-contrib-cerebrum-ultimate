@@ -251,7 +251,7 @@
       "intro": "Ermöglicht KI-Clients wie Claude Desktop, Claude Code oder jedem anderen MCP-Client, Ihr Zuhause über Cerebrum zu lesen. Funktioniert auch, wenn der KI-Assistent oben deaktiviert ist.",
       "tokenHint": "Clients müssen dieses Token als \"Authorization: Bearer <token>\" senden. Kopieren Sie es vor dem Klick auf Fertig: nach dem Speichern wird es ausgeblendet. Falls verloren, erzeugen Sie ein neues.",
       "groupsTitle": "Zu veröffentlichende Tools",
-      "readOnlyHint": "Alle Tools sind schreibgeschützt: MCP-Clients können keine Geräte bedienen, Routinen ändern oder den Speicher verändern. Sichtbar sind nur die in den ETS-Zugriffseinstellungen freigegebenen KNX-Gruppenadressen.",
+      "readOnlyHint": "Alle Tools sind schreibgeschützt, außer Sie aktivieren die Gerätesteuerung: MCP-Clients können keine Routinen ändern oder den Speicher verändern. Sichtbar sind nur die in den ETS-Zugriffseinstellungen freigegebenen KNX-Gruppenadressen.",
       "endpoint": "Endpunkt (POST)",
       "endpointNode": "Bei mehreren Cerebrum-Nodes:",
       "claudeCode": "Zu Claude Code hinzufügen",
@@ -262,8 +262,10 @@
         "integrations": "Verbundene Integrationen (Home Assistant, …)",
         "memory": "Haushaltsspeicher und frühere Gespräche (privat)",
         "automations": "JavaScript-Routinen (Quellcode)",
-        "cameras": "Kameras und Schnappschüsse (Bilder, privat)"
-      }
+        "cameras": "Kameras und Schnappschüsse (Bilder, privat)",
+        "control": "Gerätesteuerung: KNX-Befehle und Integrationsoperationen (physische Wirkung)"
+      },
+      "controlHint": "MCP-Clients können Geräte schalten: KNX-Gruppenadressen, die der ETS-Zugriff beschreibbar lässt (schreibgeschützte werden abgelehnt), und die Schreiboperationen, die Integrationen anbieten (zum Beispiel Home-Assistant-Lichter, TTS-Ultimate-Durchsagen). Alarmanlagen, Schlösser, Türen und Tore werden immer abgelehnt. Der Client fragt Sie vor jedem Befehl nach Ihrer Zustimmung; höchstens 30 Befehle pro Minute, jeder wird im Operationsprotokoll festgehalten. KNX-Befehle verlassen Cerebrum über den KNX-Ausgang, wie im Chat."
     }
   }
 }

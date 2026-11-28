@@ -20,7 +20,7 @@ const { hasCerebrumTransientMessageOrigin } = require('./utils/cerebrumTransient
 const { automationActionSchema, automationContract, routineAuthoringGuidance, executeAutomationAction } = require('./utils/cerebrumAutomationTool')
 const { createCerebrumLlmPolicy } = require('./utils/cerebrumLlmPolicy')
 const { createCerebrumMcpServer, createCerebrumMcpHttpHandler } = require('./utils/cerebrumMcpServer')
-const { buildCerebrumMcpInstructions, buildCerebrumMcpTools, normalizeCerebrumMcpToolGroups } = require('./utils/cerebrumMcpTools')
+const { buildCerebrumMcpInstructions, buildCerebrumMcpTools, createCerebrumMcpWriteLimiter, normalizeCerebrumMcpToolGroups } = require('./utils/cerebrumMcpTools')
 const { buildCerebrumOllamaChatBody, buildCerebrumAnthropicMessagesBody, buildCerebrumOpenAiResponsesBody, buildCerebrumOpenAiCompatibleChatBody, withCerebrumJsonSchemaResponseFormat } = require('./utils/cerebrumLlmProviders')
 const { runCerebrumAutomationAssistant } = require('./utils/cerebrumAutomationAssistant')
 const { createCerebrumFunctionGenerator, registerCerebrumFunctionRoutes } = require('./utils/cerebrumFunctionAssistant')
@@ -9724,9 +9724,26 @@ module.exports = function (RED) {
       }
     }
 
-    // MCP: publish Cerebrum's read-only tools to external AI clients. Every
-    // source is read at call time, so tools follow the live configuration.
+    // MCP: publish Cerebrum's tools to external AI clients. Every source is
+    // read at call time, so tools follow the live configuration. Writes need
+    // the "control" group; the MCP client's own approval prompt is the
+    // per-command confirmation, ETS Access is the allowlist.
     const getMcpExposedKnxGas = () => new Set(getGaCatalogSnapshot().map(item => String(item && item.ga || '').trim()).filter(Boolean))
+    const allowMcpWrite = createCerebrumMcpWriteLimiter()
+    const writeKnxFromMcp = async ({ destination, value, reason }) => {
+      if (node._closing) throw new Error('Cerebrum is stopping')
+      if (!node.serverKNX) throw new Error('No KNX gateway is configured in Cerebrum.')
+      const result = normalizeCerebrumCommandCandidates({ commands: [{ destination, payload: value, event: 'GroupValue_Write', reason: reason || 'MCP client' }], catalog: getGaCatalogSnapshot(), maxCommands: 1, coercePayload: coerceCerebrumCommandPayload })
+      if (result.rejected.length || result.accepted.length !== 1) throw new Error(`KNX write to ${destination} refused: ${(result.rejected[0] && result.rejected[0].reason) || 'invalid command'}`)
+      const commands = result.accepted
+      commands.forEach(command => node._autonomyCommandEchoes.set(command.destination, { value: normalizeValueForCompare(command.payload), until: nowMs() + 30000 }))
+      const input = { topic: 'mcp', cerebrum: { type: 'mcp', sessionId: 'mcp' } }
+      const messages = buildCerebrumCommandMessages({ commands, question: reason || 'MCP client', sessionId: 'mcp', confirmed: true, inputMessage: input })
+      if (!sendCerebrumOutputs([null, null, null, messages], input)) throw new Error('The KNX command could not be sent: connect Cerebrum\'s KNX output to a KNX Ultimate node.')
+      const [command] = commands
+      recordCerebrumOperation({ category: 'tool', source: 'mcp', operation: 'knx_write', status: 'sent', title: 'External AI client sent a KNX command', summary: `${command.label} (${command.destination}) = ${JSON.stringify(command.payload)}`, sessionId: 'mcp', details: { destination: command.destination, dpt: command.dpt, payload: command.payload, reason } })
+      return { sent: true, destination: command.destination, label: command.label, dpt: command.dpt, value: command.payload }
+    }
     const startCerebrumMcpServer = () => {
       cerebrumMcpEndpoints.delete(node.id)
       if (!node.mcpEnabled) return
@@ -9778,7 +9795,9 @@ module.exports = function (RED) {
             }
           },
           getCameras: () => Array.from(node._cameraCatalog instanceof Map ? node._cameraCatalog.values() : []),
-          getCameraProvider: providerId => node._cameraProviders instanceof Map ? node._cameraProviders.get(providerId) : null
+          getCameraProvider: providerId => node._cameraProviders instanceof Map ? node._cameraProviders.get(providerId) : null,
+          writeKnx: node.serverKNX ? writeKnxFromMcp : null,
+          allowWrite: allowMcpWrite
         }),
         onToolCall: ({ name, args, status, error, durationMs, context }) => {
           recordCerebrumOperation({
@@ -14475,7 +14494,17 @@ module.exports = function (RED) {
         return (Array.isArray(result) ? result : []).find(entity => String((entity && entity.entity_id) || '').trim().toLowerCase() === requested) || null
       }),
       listServices: () => sendHomeAssistantApiRequest({ type: 'get_services' }),
-      callService: ({ domain, service, serviceData, target, authorization } = {}) => {
+      callService: ({ domain, service, serviceData, target, authorization, objectId, operation } = {}) => {
+        if (!domain && objectId) {
+          // Standard write-entity form (MCP integration_write): on/off only,
+          // on the same domains local JavaScript routines may switch.
+          const entityId = String(objectId).trim()
+          const entityDomain = entityId.split('.')[0]
+          const entityService = String(operation || '').trim()
+          if (!['light', 'switch', 'input_boolean'].includes(entityDomain)) return Promise.reject(new Error(`Home Assistant entity ${entityId} cannot be operated: only light, switch and input_boolean entities are supported`))
+          if (!['turn_on', 'turn_off', 'toggle'].includes(entityService)) return Promise.reject(new Error('Home Assistant operation must be turn_on, turn_off or toggle'))
+          return homeAssistantProvider.callService({ domain: entityDomain, service: entityService, target: { entity_id: entityId }, authorization })
+        }
         const safeDomain = String(domain || '').trim()
         const safeService = String(service || '').trim()
         if (!safeDomain || !safeService) return Promise.reject(new Error('Home Assistant domain and service are required'))
@@ -18215,7 +18244,10 @@ module.exports = function (RED) {
         packageName: 'node-red-contrib-home-assistant-websocket',
         capabilities: homeAssistantProvider.capabilities,
         access: 'read-write-confirmed',
-        operations: ['events', 'list-entities', 'read-entity', 'list-services', 'write-entity']
+        operations: ['events', 'list-entities', 'read-entity', 'list-services', {
+          id: 'write-entity',
+          description: 'Switch one Home Assistant light, switch or input_boolean: objectId is the entity_id (e.g. "light.kitchen"), operation is "turn_on", "turn_off" or "toggle". Other domains are refused.'
+        }]
       })
       homeAutomationRegistry.registerProvider(homeAssistantProvider)
       node._homeAutomationRegistryUnsubscribe = homeAutomationRegistry.subscribe(() => {

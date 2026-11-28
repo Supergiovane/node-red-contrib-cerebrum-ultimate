@@ -251,7 +251,7 @@
       "intro": "允许 Claude Desktop、Claude Code 或任何其他 MCP 客户端通过 Cerebrum 读取您的家居。即使上方的 AI 助手已禁用也可使用。",
       "tokenHint": "客户端必须以 \"Authorization: Bearer <token>\" 发送此令牌。请在点击完成前复制：保存后将被隐藏。如果丢失，请重新生成。",
       "groupsTitle": "要发布的工具",
-      "readOnlyHint": "所有工具均为只读：MCP 客户端无法操作设备、修改例程或更改记忆。仅可见在 ETS 访问设置中公开的 KNX 组地址。",
+      "readOnlyHint": "除非启用设备控制，所有工具均为只读：MCP 客户端无法修改例程或更改记忆。仅可见在 ETS 访问设置中公开的 KNX 组地址。",
       "endpoint": "端点 (POST)",
       "endpointNode": "有多个 Cerebrum 节点时：",
       "claudeCode": "添加到 Claude Code",
@@ -262,8 +262,10 @@
         "integrations": "已连接的集成（Home Assistant 等）",
         "memory": "家庭记忆和过往对话（隐私）",
         "automations": "JavaScript 例程（源代码）",
-        "cameras": "摄像头和快照（图像，隐私）"
-      }
+        "cameras": "摄像头和快照（图像，隐私）",
+        "control": "设备控制：KNX 命令和集成操作（会产生实际动作）"
+      },
+      "controlHint": "MCP 客户端可以操作设备：ETS 访问中保留为可写的 KNX 组地址（只读地址会被拒绝），以及集成声明的写操作（例如 Home Assistant 灯光、TTS Ultimate 播报）。报警、门锁、门和大门始终被拒绝。客户端会请您批准每条命令；每分钟最多 30 条命令，每条都记录在操作日志中。KNX 命令与聊天中一样，从 Cerebrum 的 KNX 输出发出。"
     }
   }
 }

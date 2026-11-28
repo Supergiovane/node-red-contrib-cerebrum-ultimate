@@ -254,7 +254,7 @@
       "intro": "Lets AI clients such as Claude Desktop, Claude Code or any other MCP client read your home through Cerebrum. It works even when the AI assistant above is disabled.",
       "tokenHint": "Clients must send this token as \"Authorization: Bearer <token>\". Copy it before you click Done: once saved it is hidden. If you lose it, generate a new one.",
       "groupsTitle": "Tools to publish",
-      "readOnlyHint": "Every tool is read-only: MCP clients cannot operate devices, change routines or modify memory. Only KNX group addresses exposed in the ETS access settings are visible.",
+      "readOnlyHint": "Every tool is read-only unless you enable Device control: MCP clients cannot change routines or modify memory. Only KNX group addresses exposed in the ETS access settings are visible.",
       "endpoint": "Endpoint (POST)",
       "endpointNode": "With several Cerebrum nodes:",
       "claudeCode": "Add it to Claude Code",
@@ -265,8 +265,10 @@
         "integrations": "Connected integrations (Home Assistant, …)",
         "memory": "Household memory and past conversations (private)",
         "automations": "JavaScript routines (source code)",
-        "cameras": "Cameras and snapshots (images, private)"
-      }
+        "cameras": "Cameras and snapshots (images, private)",
+        "control": "Device control: KNX commands and integration operations (physical effects)"
+      },
+      "controlHint": "MCP clients can switch devices: KNX group addresses that ETS Access leaves writable (read-only addresses are refused) and the write operations that integrations declare (for example Home Assistant lights, TTS Ultimate announcements). Alarms, locks, doors and gates are always refused. The client asks you to approve each command; at most 30 commands per minute, each one recorded in the operations log. KNX commands leave on Cerebrum's KNX output, as in chat."
     }
   }
 }

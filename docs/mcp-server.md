@@ -2,7 +2,7 @@
 
 Cerebrum can publish your home as an **MCP server** (Model Context Protocol). AI clients such as Claude Desktop, Claude Code or any other MCP client can then answer questions like "Which lights are on?", "What was the living room temperature last night?" or "Which integrations are offline?" by reading your installation through Cerebrum.
 
-The MCP server is **read-only**. MCP clients cannot switch devices, write KNX group addresses, create or change routines, or modify Cerebrum's memory.
+By default the MCP server is **read-only**. If you also enable **Device control**, clients can switch devices too: "Turn off the kitchen light", "Announce on the speakers that dinner is ready". MCP clients can never create or change routines or modify Cerebrum's memory.
 
 It works even when Cerebrum's own AI assistant is disabled: the external client brings its own model.
 
@@ -65,8 +65,26 @@ Tools are grouped; only the groups you tick are published. A tool also stays hid
 | Household memory | `cerebrum_memory` | Saved instructions, past conversations, observations. **Private.** | off |
 | JavaScript routines | `cerebrum_automations` | Names, status and source code of saved routines. | off |
 | Cameras | `camera_list`, `camera_snapshot` | Camera list and current snapshots as images. **Private.** | off |
+| Device control | `knx_write`, `integration_write` | Send KNX commands and run the write operations of integrations. **Physical effects**, see below. | off |
 
 Only the KNX group addresses selected in **ETS Access** are visible, in the catalog, the history and the device states alike.
+
+## Device control
+
+With **Device control** ticked, two more tools are published:
+
+- `knx_write` writes one KNX group address. It accepts only the addresses selected in **ETS Access** and *not* marked read-only there, and checks the value against the address's DPT, exactly like commands from Cerebrum's chat. The command leaves on Cerebrum's KNX output, so that output must be wired to a KNX Ultimate node, as for the chat. It appears only when a KNX gateway is configured.
+- `integration_write` runs a write operation declared by a connected integration. `integrations_list` then also shows each integration's `writeOperations` and their arguments. Today these are:
+  - **Home Assistant** (through Cerebrum's Home Assistant link): `write-entity` switches a `light`, `switch` or `input_boolean` entity with `turn_on`, `turn_off` or `toggle`.
+  - **TTS Ultimate**: `speak` announces a text on the speakers of a TTS Ultimate node.
+
+Safeguards:
+
+- Use **ETS Access** as the allowlist: mark as read-only every KNX address that clients must not write.
+- Alarms, locks, doors, gates and access control are always refused, whatever the client asks: KNX addresses whose name, room or kind mentions them, entities with such names, and integrations of the *security* kind (Alarm Ultimate, SIA Ultimate…).
+- The control tools are marked as tools with physical effects, so clients such as Claude ask you to approve each command before sending it. Do not set your client to approve them automatically.
+- At most 30 commands per minute.
+- Every command is recorded in the **operations** log, with the value sent and the reason given by the client.
 
 ## Security
 
@@ -74,12 +92,13 @@ Only the KNX group addresses selected in **ETS Access** are visible, in the cata
 - Requests sent by a web page from another origin are refused.
 - Tool calls are limited to 240 per minute.
 - Every tool call is recorded in Cerebrum's **operations** log, with the tool name, its arguments and the client.
+- Device control is off by default; with it on, see the safeguards in [Device control](#device-control).
 - Data read by a client is sent to that client's AI provider, exactly as with Cerebrum's own assistant. Enable the private groups only for clients you trust.
 - Use HTTPS (Node-RED `https` setting or a reverse proxy) when the endpoint is reachable outside your local network. If `httpNodeAuth` is configured in Node-RED's settings, it also applies to this endpoint; most MCP clients cannot send both basic authentication and the bearer token, so use a reverse proxy in that case.
 
 ## What the other Max Supervibe nodes publish
 
-When these packages are installed in the same Node-RED, they publish their devices to Cerebrum automatically and read-only. Their states appear in `home_list_states`, in Cerebrum's chat, history and JavaScript routines, and in `integrations_list` / `integration_read`. Nothing has to be configured, and no package can be commanded through this link.
+When these packages are installed in the same Node-RED, they publish their devices to Cerebrum automatically. Their states appear in `home_list_states`, in Cerebrum's chat, history and JavaScript routines, and in `integrations_list` / `integration_read`. Nothing has to be configured. They are read-only, except TTS Ultimate's announcements, which need **Device control**.
 
 | Package | What Cerebrum receives |
 | --- | --- |
@@ -91,6 +110,8 @@ When these packages are installed in the same Node-RED, they publish their devic
 | Hikvision Ultimate | Connection, camera/NVR events per channel, AX Pro zones and arming state, intercom call state, ANPR plates, access-control events. |
 | AlfaSinapsi Ultimate | Power drawn, fed in, produced and consumed; energy totals; tariff band; meter cutoff warning. |
 | UniFi Ultimate | Protect cameras; Network devices and clients (on demand); presence (home/away); Access doors and events. |
+| Boolean Logic Ultimate | State of the nodes that hold one: Interrupt Flow (passing/blocked), Presence Simulator (running/stopped), Staircase Light (on/off), Blinker (blinking/stopped), Railway Switch (selected output). Only named nodes are published. |
+| TTS Ultimate | Every TTS Ultimate node: player, speaking/idle, queue length, last text. With **Device control**, the `speak` operation announces a text. |
 
 Fast-changing numbers (power, temperature…) reach Cerebrum at most once a minute per value; their current value is always available on demand.
 
@@ -135,4 +156,20 @@ The standard read operations are called as follows:
 | `read-entity` | `getEntity(objectId)` |
 | `list-services` | `listServices()` |
 
-Write operations are not published through MCP.
+### Write operations
+
+A provider can also offer operations with a physical effect. They are published through `integration_write` only when the user enables **Device control**, never for integrations of kind `security`. Declare them in the adapter with `effect: 'write'` and a JSON schema of their arguments; Cerebrum validates the arguments against it and calls the method with them plus an `authorization` object:
+
+```js
+operations: [{
+  id: 'speak',
+  method: 'speak',
+  effect: 'write',
+  description: 'Announce a text on the speakers of …',
+  schema: { type: 'object', additionalProperties: false, properties: { text: { type: 'string', minLength: 1, maxLength: 500 } }, required: ['text'] }
+}]
+// provider
+speak: async ({ text, authorization }) => { /* authorization: { confirmed: true, source: 'cerebrumUltimate', channel: 'mcp' } */ }
+```
+
+The standard `write-entity` operation calls `callService({ objectId, operation, value, authorization })`. Validate the arguments in the provider too: refuse what your package should not do.
