@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.9 - 2026-11-28
+
+- New **Device control** in the MCP server, off by default. When you tick it, MCP clients can operate the house. `knx_write` writes the KNX group addresses that ETS Access leaves writable, after checking the value against the address's DPT; the command leaves on the KNX output, as in chat. `integration_write` runs the write operations that integrations declare. Today these are switching Home Assistant lights, switches and input_booleans, and TTS Ultimate announcements. Alarms, locks, doors, gates and security integrations are always refused. Clients ask the user to approve every command. At most 30 commands per minute, and each one is recorded in the operations log. See the [MCP server guide](https://www.maxsupervibe.com/docs/cerebrum-ultimate/).
+- `integrations_list` shows each integration's write operations and their arguments when Device control is on.
+- The integration contract supports write operations declared by Node-RED packages: `effect: 'write'` with a JSON schema. Cerebrum validates the arguments against the schema and calls the provider with a confirmed `authorization`.
+- Boolean Logic Ultimate and TTS Ultimate now publish their nodes to Cerebrum.
+
 ## 1.0.8 - 2026-11-27
 
 - New **MCP server**: Cerebrum can publish your home to Claude Desktop, Claude Code and other MCP clients at `/cerebrum/mcp` on Node-RED's HTTP server. It is off by default, requires an access token generated in the node settings and is read-only: device states across integrations, the KNX ETS catalog and telegram history, and connected integrations by default; household memory, JavaScript routines and cameras on request. Only KNX group addresses selected in ETS Access are visible, and every call is recorded in the operations log. See the [MCP server guide](https://www.maxsupervibe.com/docs/cerebrum-ultimate/).
