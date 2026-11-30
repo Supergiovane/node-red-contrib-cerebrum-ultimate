@@ -264,7 +264,7 @@ Select the Home Assistant server in `ha-api` and deploy the flow. If Cerebrum re
 
 ## MCP server for external AI clients
 
-Cerebrum can publish your home as an **MCP server**, so that Claude Desktop, Claude Code and other MCP clients can read device states, the KNX ETS catalog and history, and the integrations connected to Cerebrum. Turn it on in **MCP server (external AI clients)** in the node settings, generate an access token and choose which tool groups to publish; nothing is published until you do. Everything is read-only unless you also tick **Device control**: then clients can write the KNX group addresses that ETS Access leaves writable and run the write operations of integrations (Home Assistant lights and switches, TTS Ultimate announcements), asking you to approve each command. Alarms, locks, doors and gates are always refused. MCP clients can never change routines or modify memory. See the [MCP server guide](../docs/mcp-server.md) for setup, client configuration and the full tool list.
+Cerebrum can publish your home as an **MCP server**, so that Claude Desktop, Claude Code and other MCP clients can read device states, the KNX ETS catalog and history, and the integrations connected to Cerebrum. Turn it on in the **MCP server** tab of the node settings, generate an access token and choose which tool groups to publish; nothing is published until you do. **Device control** is on by default (untick it for a read-only server): clients can write the KNX group addresses that ETS Access leaves writable and run the write operations of integrations (Home Assistant lights and switches, TTS Ultimate announcements), asking you to approve each command. Alarms, locks, doors and gates are always refused. MCP clients can never change routines or modify memory. See the [MCP server guide](../docs/mcp-server.md) for setup, client configuration and the full tool list.
 
 ## Safety and privacy
 
@@ -288,7 +288,7 @@ UniFi Protect remains the source of truth for this high-volume stream. Cerebrum 
 
 ### MCP server
 
-The MCP endpoint (`/cerebrum/mcp` on Node-RED's HTTP server) is off by default, requires a bearer token and publishes only the tool groups you select. They are read-only except **Device control** (off by default), which writes only KNX addresses left writable in **ETS Access**, refuses security devices and allows at most 30 commands per minute. Household memory, routine source code and camera images are off by default. Only KNX group addresses selected in **ETS Access** are visible. Every call is recorded in the operations log. Data read by a client is sent to that client's AI provider.
+The MCP endpoint (`/cerebrum/mcp` on Node-RED's HTTP server) is off by default, requires a bearer token and publishes only the tool groups you select. They are read-only except **Device control** (on by default), which writes only KNX addresses left writable in **ETS Access**, refuses security devices and allows at most 30 commands per minute. Household memory, routine source code and camera images are off by default. Only KNX group addresses selected in **ETS Access** are visible. Every call is recorded in the operations log. Data read by a client is sent to that client's AI provider.
 
 ### Local JavaScript automations
 

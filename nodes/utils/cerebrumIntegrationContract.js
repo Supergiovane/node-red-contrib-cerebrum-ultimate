@@ -75,9 +75,9 @@ const STANDARD_OPERATIONS = Object.freeze({
       type: 'object',
       additionalProperties: false,
       properties: {
-        objectId: objectIdSchema,
-        operation: { type: 'string', minLength: 1, maxLength: 120 },
-        value: { type: ['string', 'number', 'boolean', 'null'] }
+        objectId: { ...objectIdSchema, description: 'Exact id of the entity to change, as returned by list-entities.' },
+        operation: { type: 'string', minLength: 1, maxLength: 120, description: 'What to do on the entity, among the values the integration describes (for example turn_on, turn_off, toggle).' },
+        value: { type: ['string', 'number', 'boolean', 'null'], description: 'Value for the operation, when it needs one (for example a level or a setpoint).' }
       },
       required: ['objectId', 'operation']
     })

@@ -12,7 +12,7 @@ const { executeCerebrumCatalogActions, normalizeCerebrumCatalogActions } = requi
 const { inspectCerebrumIntegrationRegistry, validateCerebrumIntegrationAction } = require('./cerebrumIntegrationContract')
 
 const CEREBRUM_MCP_TOOL_GROUPS = Object.freeze(['states', 'catalog', 'history', 'integrations', 'memory', 'automations', 'cameras', 'control'])
-const CEREBRUM_MCP_DEFAULT_TOOL_GROUPS = Object.freeze(['states', 'catalog', 'history', 'integrations'])
+const CEREBRUM_MCP_DEFAULT_TOOL_GROUPS = Object.freeze(['states', 'catalog', 'history', 'integrations', 'control'])
 const CEREBRUM_MCP_PROVIDER_TIMEOUT_MS = 15000
 
 const CEREBRUM_MCP_WRITES_PER_MINUTE = 30

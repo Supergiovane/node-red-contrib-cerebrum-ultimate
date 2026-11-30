@@ -2,13 +2,13 @@
 
 Cerebrum can publish your home as an **MCP server** (Model Context Protocol). AI clients such as Claude Desktop, Claude Code or any other MCP client can then answer questions like "Which lights are on?", "What was the living room temperature last night?" or "Which integrations are offline?" by reading your installation through Cerebrum.
 
-By default the MCP server is **read-only**. If you also enable **Device control**, clients can switch devices too: "Turn off the kitchen light", "Announce on the speakers that dinner is ready". MCP clients can never create or change routines or modify Cerebrum's memory.
+By default clients can read the house and, with **Device control**, also operate it: "Turn off the kitchen light", "Announce on the speakers that dinner is ready". Untick **Device control** for a read-only server. MCP clients can never create or change routines or modify Cerebrum's memory.
 
 It works even when Cerebrum's own AI assistant is disabled: the external client brings its own model.
 
 ## Turn it on
 
-1. Open the Cerebrum node and expand **MCP server (external AI clients)**.
+1. Open the Cerebrum node and select the **MCP server** tab.
 2. Tick **Publish Cerebrum as an MCP server**.
 3. Click **Generate** next to **Access token** and copy the token. Once you click **Done** the token is hidden; if you lose it, generate a new one (and update your clients).
 4. Choose the **tools to publish** (see below).
@@ -65,7 +65,7 @@ Tools are grouped; only the groups you tick are published. A tool also stays hid
 | Household memory | `cerebrum_memory` | Saved instructions, past conversations, observations. **Private.** | off |
 | JavaScript routines | `cerebrum_automations` | Names, status and source code of saved routines. | off |
 | Cameras | `camera_list`, `camera_snapshot` | Camera list and current snapshots as images. **Private.** | off |
-| Device control | `knx_write`, `integration_write` | Send KNX commands and run the write operations of integrations. **Physical effects**, see below. | off |
+| Device control | `knx_write`, `integration_write` | Send KNX commands and run the write operations of integrations. **Physical effects**, see below. | on |
 
 Only the KNX group addresses selected in **ETS Access** are visible, in the catalog, the history and the device states alike.
 
@@ -92,7 +92,7 @@ Safeguards:
 - Requests sent by a web page from another origin are refused.
 - Tool calls are limited to 240 per minute.
 - Every tool call is recorded in Cerebrum's **operations** log, with the tool name, its arguments and the client.
-- Device control is off by default; with it on, see the safeguards in [Device control](#device-control).
+- Device control is on by default: see its safeguards in [Device control](#device-control), and untick it for a read-only server.
 - Data read by a client is sent to that client's AI provider, exactly as with Cerebrum's own assistant. Enable the private groups only for clients you trust.
 - Use HTTPS (Node-RED `https` setting or a reverse proxy) when the endpoint is reachable outside your local network. If `httpNodeAuth` is configured in Node-RED's settings, it also applies to this endpoint; most MCP clients cannot send both basic authentication and the bearer token, so use a reverse proxy in that case.
 

@@ -367,7 +367,7 @@
             webAccessEnabled: { value: true },
             webMaxCallsPerHour: { value: 40 },
             mcpEnabled: { value: false },
-            mcpToolGroups: { value: ["states", "catalog", "history", "integrations"] },
+            mcpToolGroups: { value: ["states", "catalog", "history", "integrations", "control"] },
             chatAdapterPreset: { value: "none" },
             chatInputCode: { value: "" },
             chatOutputCode: { value: "" }
@@ -1441,7 +1441,7 @@
             };
             $("#node-input-mcpEnabled").on("change", toggleMcp);
             toggleMcp();
-            const mcpGroups = Array.isArray(node.mcpToolGroups) ? node.mcpToolGroups : ["states", "catalog", "history", "integrations"];
+            const mcpGroups = Array.isArray(node.mcpToolGroups) ? node.mcpToolGroups : ["states", "catalog", "history", "integrations", "control"];
             $(".cerebrum-mcp-group").each(function () {
                 $(this).prop("checked", mcpGroups.indexOf($(this).val()) !== -1);
             });
@@ -1570,6 +1570,7 @@
     <div id="cerebrum-tabs">
         <ul>
             <li><a href="#cerebrum-tabs-assistant"><i class="fa fa-magic"></i> <span data-i18n="cerebrumUltimate.sections.groupAssistant"></span></a></li>
+            <li><a href="#cerebrum-tabs-mcp"><i class="fa fa-exchange"></i> <span data-i18n="cerebrumUltimate.sections.groupMcp"></span></a></li>
             <li><a href="#cerebrum-tabs-chat-home"><i class="fa fa-comments"></i> <span data-i18n="cerebrumUltimate.sections.groupChatHome"></span></a></li>
         </ul>
         <div id="cerebrum-tabs-assistant">
@@ -1585,6 +1586,9 @@
                 <h4><i class="fa fa-sliders"></i> <span data-i18n="cerebrumUltimate.sections.advanced"></span></h4>
                 <div class="cerebrum-accordion-mount" id="cerebrum-mount-assistant-advanced"></div>
             </div>
+        </div>
+
+        <div id="cerebrum-tabs-mcp">
             <div class="cerebrum-accordion-subsection">
                 <h4><i class="fa fa-exchange"></i> <span data-i18n="cerebrumUltimate.sections.mcpServer"></span></h4>
                 <div class="cerebrum-accordion-mount" id="cerebrum-mount-mcp-server"></div>

@@ -195,8 +195,9 @@ describe('Cerebrum MCP tools', () => {
     expect(all.map(tool => tool.name)).to.deep.equal(['home_list_states', 'knx_catalog', 'knx_history', 'integrations_list', 'integration_read', 'cerebrum_memory', 'cerebrum_automations', 'camera_list', 'camera_snapshot', 'integration_write'])
     all.forEach(tool => expect(tool.annotations.readOnlyHint, tool.name).to.equal(tool.group !== 'control'))
     all.filter(tool => tool.group === 'control').forEach(tool => expect(tool.annotations.destructiveHint, tool.name).to.equal(true))
-    // Control is never on by default.
-    expect(CEREBRUM_MCP_DEFAULT_TOOL_GROUPS).to.not.include('control')
+    // Device control is on by default; private groups are not.
+    expect(CEREBRUM_MCP_DEFAULT_TOOL_GROUPS).to.include('control')
+    expect(CEREBRUM_MCP_DEFAULT_TOOL_GROUPS).to.not.include.members(['memory', 'automations', 'cameras'])
     expect(all.find(tool => tool.name === 'cerebrum_memory').inputSchema.properties.operation.enum).to.deep.equal(['search', 'get'])
     expect(all.find(tool => tool.name === 'cerebrum_automations').inputSchema.properties.operation.enum).to.deep.equal(['list', 'get'])
     // Unavailable sources hide their tools instead of failing at call time.

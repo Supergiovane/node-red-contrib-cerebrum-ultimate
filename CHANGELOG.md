@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The MCP server settings now have their own **MCP server** tab in the node editor, after **AI assistant**.
+- **Device control** is now on by default in new Cerebrum nodes, so MCP clients can operate KNX and the integrations right away; clients still ask you to approve each command, and alarms, locks, doors and gates are still refused. Existing nodes keep the tool groups already saved.
+- MCP clients get a specific description of the Home Assistant read operations (`list-entities`, `read-entity`, `list-services`) instead of the generic one, and the arguments of the standard `write-entity` operation are now described.
+
 ## 1.0.9 - 2026-11-28
 
 - New **Device control** in the MCP server, off by default. When you tick it, MCP clients can operate the house. `knx_write` writes the KNX group addresses that ETS Access leaves writable, after checking the value against the address's DPT; the command leaves on the KNX output, as in chat. `integration_write` runs the write operations that integrations declare. Today these are switching Home Assistant lights, switches and input_booleans, and TTS Ultimate announcements. Alarms, locks, doors, gates and security integrations are always refused. Clients ask the user to approve every command. At most 30 commands per minute, and each one is recorded in the operations log. See the [MCP server guide](https://www.maxsupervibe.com/docs/cerebrum-ultimate/).

@@ -18244,7 +18244,16 @@ module.exports = function (RED) {
         packageName: 'node-red-contrib-home-assistant-websocket',
         capabilities: homeAssistantProvider.capabilities,
         access: 'read-write-confirmed',
-        operations: ['events', 'list-entities', 'read-entity', 'list-services', {
+        operations: ['events', {
+          id: 'list-entities',
+          description: 'Home Assistant entities with their entity_id (e.g. "light.kitchen", "sensor.living_room_temperature"), current state, attributes (friendly_name, unit_of_measurement, device_class, brightness…) and last change. Filter with a query: the list can be long.'
+        }, {
+          id: 'read-entity',
+          description: 'Current state and attributes of one Home Assistant entity; objectId is its exact entity_id (e.g. "light.kitchen").'
+        }, {
+          id: 'list-services',
+          description: 'Home Assistant services grouped by domain (light.turn_on, cover.open_cover, climate.set_temperature…). Through MCP only light, switch and input_boolean can be operated, with write-entity.'
+        }, {
           id: 'write-entity',
           description: 'Switch one Home Assistant light, switch or input_boolean: objectId is the entity_id (e.g. "light.kitchen"), operation is "turn_on", "turn_off" or "toggle". Other domains are refused.'
         }]

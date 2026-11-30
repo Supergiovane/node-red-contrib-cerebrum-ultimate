@@ -4,6 +4,7 @@
     "sections": {
       "groupAssistant": "Assistant IA",
       "groupChatHome": "Cerebrum (BETA)",
+      "groupMcp": "Serveur MCP",
       "webIntelligence": "Intelligence Web",
       "detectedAdapters": "Nœuds compatibles détectés",
       "chatContextOverview": "Aperçu du contexte Cerebrum",

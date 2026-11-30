@@ -4,6 +4,7 @@
     "sections": {
       "groupAssistant": "AI 助手",
       "groupChatHome": "Cerebrum (BETA)",
+      "groupMcp": "MCP 服务器",
       "webIntelligence": "Web 智能",
       "detectedAdapters": "已检测到的兼容节点",
       "chatContextOverview": "Cerebrum 上下文概览",
