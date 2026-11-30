@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.10 - 2026-11-30
 
 - The MCP server settings now have their own **MCP server** tab in the node editor, after **AI assistant**.
 - **Device control** is now on by default in new Cerebrum nodes, so MCP clients can operate KNX and the integrations right away; clients still ask you to approve each command, and alarms, locks, doors and gates are still refused. Existing nodes keep the tool groups already saved.
