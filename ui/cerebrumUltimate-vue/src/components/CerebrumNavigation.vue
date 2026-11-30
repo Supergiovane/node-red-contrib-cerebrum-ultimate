@@ -11,7 +11,6 @@ defineProps({
 });
 const emit = defineEmits(['navigate', 'cerebrum', 'toggle-knx']);
 const knxItems = [
-  { id: 'etsAccess', label: 'ETS Access' },
   { id: 'areas', label: 'Areas' },
   { id: 'tests', label: 'Tests' },
   { id: 'results', label: 'Test Results' },

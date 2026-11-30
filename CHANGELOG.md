@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **ETS Access** (the group addresses Cerebrum may use) has moved from the web page to the node settings: **Cerebrum (BETA)** tab, inside **KNX Ultimate** under **Compatible nodes detected**. Search, select, mark read-only and press **Done** to save. The saved selection is unchanged.
+- Fix messages written by the node editor (compatible-node status, AI Education, model lists…) that always appeared in English: they now follow the editor language.
+
 ## 1.0.10 - 2026-11-30
 
 - The MCP server settings now have their own **MCP server** tab in the node editor, after **AI assistant**.

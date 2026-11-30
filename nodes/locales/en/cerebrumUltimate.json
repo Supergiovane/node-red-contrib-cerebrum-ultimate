@@ -95,7 +95,6 @@
       "downloadOllamaModel": "1) Download model",
       "openChatLearning": "Open Cerebrum Learning",
       "openCerebrumMemory": "Open Cerebrum memory",
-      "openEtsAccess": "Configure GA access",
       "etsSelectAll": "Select all",
       "etsSelectNone": "Select none",
       "etsReadOnlyAll": "Set read only",
@@ -250,6 +249,27 @@
         "patternsTitle": "Patterns (recurring sequences):",
         "patternItem": "{{from}} → {{to}}  ({{count}} times within {{withinMs}}ms)"
       }
+    },
+    "etsAccess": {
+      "loading": "Loading group addresses...",
+      "saving": "Saving GA access...",
+      "error": "Unable to read or save the GA access.",
+      "deployFirst": "Select a KNX Ultimate gateway and deploy this node to choose the group addresses Cerebrum may use.",
+      "gatewayChanged": "Deploy to choose the group addresses of the newly selected gateway.",
+      "noCatalog": "The gateway has no ETS catalog: import the ETS project in the KNX Ultimate gateway.",
+      "notConfigured": "Nothing is exposed until you select group addresses and press Done.",
+      "stale": "__count__ saved group addresses are no longer in the ETS catalog and will be removed when you press Done: __list__",
+      "counts": "__selected__ of __total__ selected · __readOnly__ read only",
+      "unsaved": "Unsaved: press Done to save.",
+      "searchPlaceholder": "Search GA, name, DPT or ETS path",
+      "selectMatching": "Select matching",
+      "deselectMatching": "Deselect matching",
+      "readOnlyMatching": "Read only matching",
+      "readWriteMatching": "Read/write matching",
+      "readOnly": "Read only",
+      "matching": "__count__ matching",
+      "showingFirst": "Showing the first __shown__ of __count__: refine the search to see more.",
+      "noMatch": "No group address matches the search."
     },
     "mcp": {
       "intro": "Lets AI clients such as Claude Desktop, Claude Code or any other MCP client read your home through Cerebrum. It works even when the AI assistant above is disabled.",

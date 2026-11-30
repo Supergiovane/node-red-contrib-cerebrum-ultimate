@@ -115,7 +115,6 @@ const queryActiveTab = (() => {
     );
     return [
       "overview",
-      "etsAccess",
       "areas",
       "tests",
       "results",
@@ -773,16 +772,6 @@ const state = reactive({
   selectedTestResultId: "",
   liveTestResultId: "",
   knxMenuOpen: true,
-  etsAccessFilter: "",
-  etsAccessSelected: [],
-  etsAccessReadOnly: [],
-  etsAccessStaleGAs: [],
-  etsAccessBaseline: "",
-  etsAccessLoadedNodeId: "",
-  etsAccessData: null,
-  etsAccessLoading: false,
-  etsAccessSaving: false,
-  etsAccessError: "",
   testResultsMenuOpen: true,
   testResultFocusMode: false,
   deletingTestResultId: "",
@@ -906,7 +895,6 @@ const uiBusy = computed(() => state.loadingNodes || state.loadingState ||
 const workspacePage = computed(() => {
   const pages = {
     overview: { title: "Overview", group: "Your home", description: "Your home at a glance. Activity, connections and the health of your system." },
-    etsAccess: { title: "ETS Access", group: "KNX", description: "Choose which KNX group addresses Cerebrum may read or write." },
     areas: { title: "Areas", group: "KNX", description: "Organize your home into areas and connect the devices that belong together." },
     tests: { title: "Tests", group: "KNX", description: "Build test plans and check how your devices respond." },
     results: { title: "Test Results", group: "KNX", description: "Review completed tests, feedback and the details of each step." },
@@ -2360,71 +2348,6 @@ const summary = computed(() =>
 const nodeInfo = computed(() =>
   state.stateData && state.stateData.node ? state.stateData.node : {},
 );
-const etsAccessState = computed(() => {
-  const snapshot =
-    state.etsAccessData || (state.stateData && state.stateData.etsAccess);
-  return (
-    snapshot || {
-      configured: false,
-      totalCount: 0,
-      selectedCount: 0,
-      readOnlyCount: 0,
-      gateway: { configured: false, id: "", name: "" },
-      items: [],
-    }
-  );
-});
-const normalizeEtsAccessDraftList = (values) =>
-  Array.from(
-    new Set(
-      (Array.isArray(values) ? values : [])
-        .map((value) => String(value || "").trim())
-        .filter(Boolean),
-    ),
-  ).sort();
-const buildEtsAccessDraftFingerprint = (selected, readOnly) =>
-  JSON.stringify({
-    selected: normalizeEtsAccessDraftList(selected),
-    readOnly: normalizeEtsAccessDraftList(readOnly),
-  });
-const etsAccessDirty = computed(
-  () =>
-    buildEtsAccessDraftFingerprint(
-      state.etsAccessSelected,
-      state.etsAccessReadOnly,
-    ) !== state.etsAccessBaseline,
-);
-const etsAccessSelectedSet = computed(
-  () => new Set(normalizeEtsAccessDraftList(state.etsAccessSelected)),
-);
-const etsAccessReadOnlySet = computed(
-  () => new Set(normalizeEtsAccessDraftList(state.etsAccessReadOnly)),
-);
-const etsAccessMatchingItems = computed(() => {
-  const search = String(state.etsAccessFilter || "")
-    .trim()
-    .toLowerCase();
-  return (
-    Array.isArray(etsAccessState.value.items) ? etsAccessState.value.items : []
-  ).filter((item) => {
-    if (!search) return true;
-    const haystack = [
-      item.ga,
-      item.label,
-      item.etsName,
-      item.hierarchyPath,
-      item.dpt,
-    ]
-      .concat(Array.isArray(item.tags) ? item.tags : [])
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-    return haystack.includes(search);
-  });
-});
-const visibleEtsAccessItems = computed(() =>
-  etsAccessMatchingItems.value.slice(0, 250),
-);
 const areasState = computed(() =>
   state.stateData && state.stateData.areas
     ? state.stateData.areas
@@ -2888,14 +2811,6 @@ watch(
     resetChatLearningEditor();
     resetCerebrumMemoryEditor();
     resetCerebrumOperations();
-    state.etsAccessFilter = "";
-    state.etsAccessSelected = [];
-    state.etsAccessReadOnly = [];
-    state.etsAccessStaleGAs = [];
-    state.etsAccessBaseline = "";
-    state.etsAccessLoadedNodeId = "";
-    state.etsAccessData = null;
-    state.etsAccessError = "";
     if (value && state.activeTab === "cerebrum") {
       if (state.cerebrumTab === "learning") loadChatLearningFile();
       if (state.cerebrumTab === "memory") loadCerebrumMemoryFile();
@@ -2921,7 +2836,7 @@ watch(
   (value) => {
     saveString(tabKey, value || "cerebrum");
     if (value) nextTick(() => window.scrollTo(0, 0));
-    if (["etsAccess", "areas", "tests", "results"].includes(value))
+    if (["areas", "tests", "results"].includes(value))
       state.knxMenuOpen = true;
   },
 );
@@ -4207,157 +4122,6 @@ async function fetchNodes() {
   }
 }
 
-let etsAccessLoadGeneration = 0;
-
-async function loadEtsAccessConfiguration({ force = false } = {}) {
-  if (!state.selectedNodeId || state.etsAccessLoading) return;
-  if (
-    !force &&
-    state.etsAccessLoadedNodeId === state.selectedNodeId &&
-    state.etsAccessData &&
-    state.etsAccessData.catalogIncluded === true
-  )
-    return;
-  state.etsAccessLoading = true;
-  state.etsAccessError = "";
-  const nodeId = state.selectedNodeId;
-  const generation = ++etsAccessLoadGeneration;
-  try {
-    const data = await requestJson(
-      apiUrl(`ets-access?nodeId=${encodeURIComponent(nodeId)}`),
-    );
-    if (generation !== etsAccessLoadGeneration || state.selectedNodeId !== nodeId) return;
-    state.etsAccessData = data && data.etsAccess ? data.etsAccess : null;
-    hydrateEtsAccessDraft(state.etsAccessData, { force: true });
-  } catch (error) {
-    if (generation !== etsAccessLoadGeneration || state.selectedNodeId !== nodeId) return;
-    state.etsAccessError = error.message || "Failed to load ETS access";
-    setStatus(state.etsAccessError);
-  } finally {
-    if (generation === etsAccessLoadGeneration) state.etsAccessLoading = false;
-  }
-}
-
-function hydrateEtsAccessDraft(snapshot, { force = false } = {}) {
-  const source =
-    snapshot && typeof snapshot === "object" ? snapshot : { items: [] };
-  if (source.catalogIncluded !== true) return;
-  const items = Array.isArray(source.items) ? source.items : [];
-  const selected = Array.isArray(source.exposedGAs) ? source.exposedGAs : items
-    .filter((item) => item && item.selected === true)
-    .map((item) => item.ga);
-  const readOnly = Array.isArray(source.readOnlyGAs) ? source.readOnlyGAs : items
-    .filter((item) => item && item.selected === true && item.readOnly === true)
-    .map((item) => item.ga);
-  const sameNode = state.etsAccessLoadedNodeId === state.selectedNodeId;
-  if (!force && sameNode && etsAccessDirty.value) return;
-  // Saved addresses missing from the current ETS catalog cannot be shown or
-  // saved; keep them out of the draft so the next save removes them.
-  const catalogGAs = new Set(items.map((item) => item && item.ga));
-  state.etsAccessSelected = normalizeEtsAccessDraftList(selected).filter((ga) => catalogGAs.has(ga));
-  state.etsAccessReadOnly = normalizeEtsAccessDraftList(readOnly).filter((ga) => catalogGAs.has(ga));
-  state.etsAccessStaleGAs = normalizeEtsAccessDraftList(selected).filter((ga) => !catalogGAs.has(ga));
-  state.etsAccessBaseline = buildEtsAccessDraftFingerprint(selected, readOnly);
-  state.etsAccessLoadedNodeId = state.selectedNodeId;
-  state.etsAccessError = "";
-}
-
-function toggleEtsAccessSelection(ga, selected) {
-  const target = String(ga || "").trim();
-  if (!target) return;
-  const selectedSet = new Set(state.etsAccessSelected);
-  const readOnlySet = new Set(state.etsAccessReadOnly);
-  if (selected === true) selectedSet.add(target);
-  else {
-    selectedSet.delete(target);
-    readOnlySet.delete(target);
-  }
-  state.etsAccessSelected = normalizeEtsAccessDraftList(
-    Array.from(selectedSet),
-  );
-  state.etsAccessReadOnly = normalizeEtsAccessDraftList(
-    Array.from(readOnlySet),
-  );
-}
-
-function toggleEtsAccessReadOnly(ga, readOnly) {
-  const target = String(ga || "").trim();
-  if (!target || !etsAccessSelectedSet.value.has(target)) return;
-  const readOnlySet = new Set(state.etsAccessReadOnly);
-  if (readOnly === true) readOnlySet.add(target);
-  else readOnlySet.delete(target);
-  state.etsAccessReadOnly = normalizeEtsAccessDraftList(
-    Array.from(readOnlySet),
-  );
-}
-
-function setMatchingEtsAccessSelection(selected) {
-  const selectedSet = new Set(state.etsAccessSelected);
-  const readOnlySet = new Set(state.etsAccessReadOnly);
-  etsAccessMatchingItems.value.forEach((item) => {
-    if (!item || !item.ga) return;
-    if (selected === true) selectedSet.add(item.ga);
-    else {
-      selectedSet.delete(item.ga);
-      readOnlySet.delete(item.ga);
-    }
-  });
-  state.etsAccessSelected = normalizeEtsAccessDraftList(
-    Array.from(selectedSet),
-  );
-  state.etsAccessReadOnly = normalizeEtsAccessDraftList(
-    Array.from(readOnlySet),
-  );
-}
-
-function setMatchingEtsAccessReadOnly(readOnly) {
-  const readOnlySet = new Set(state.etsAccessReadOnly);
-  etsAccessMatchingItems.value.forEach((item) => {
-    if (!item || !item.ga || !etsAccessSelectedSet.value.has(item.ga)) return;
-    if (readOnly === true) readOnlySet.add(item.ga);
-    else readOnlySet.delete(item.ga);
-  });
-  state.etsAccessReadOnly = normalizeEtsAccessDraftList(
-    Array.from(readOnlySet),
-  );
-}
-
-function discardEtsAccessChanges() {
-  hydrateEtsAccessDraft(etsAccessState.value, { force: true });
-}
-
-async function saveEtsAccessConfiguration() {
-  if (!state.selectedNodeId || state.etsAccessSaving || backupBusy.value) return;
-  state.etsAccessSaving = true;
-  state.etsAccessError = "";
-  setStatus("Saving ETS access...");
-  try {
-    const data = await requestJson(apiUrl("ets-access/save"), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        nodeId: state.selectedNodeId,
-        configured: true,
-        exposedGAs: normalizeEtsAccessDraftList(state.etsAccessSelected),
-        readOnlyGAs: normalizeEtsAccessDraftList(state.etsAccessReadOnly),
-      }),
-    });
-    if (data && data.etsAccess) {
-      state.etsAccessData = data.etsAccess;
-      state.stateData = Object.assign({}, state.stateData || {}, {
-        etsAccess: data.etsAccess,
-      });
-      hydrateEtsAccessDraft(data.etsAccess, { force: true });
-    }
-    await fetchGaCatalog();
-    setStatus("ETS access saved");
-  } catch (error) {
-    state.etsAccessError = error.message || "Failed to save ETS access";
-    setStatus(state.etsAccessError);
-  } finally {
-    state.etsAccessSaving = false;
-  }
-}
 
 async function fetchState({ fresh = false } = {}) {
   if (!state.selectedNodeId || state.loadingState) return;
@@ -4401,7 +4165,6 @@ async function fetchState({ fresh = false } = {}) {
         appendChat("assistant", entry.content);
       });
     state.stateData = data;
-    hydrateEtsAccessDraft(data && data.etsAccess);
     nextTick(() => {
       if (
         state.areaDraftIsNew !== true &&
@@ -4431,7 +4194,6 @@ async function fetchState({ fresh = false } = {}) {
 async function onRefresh() {
   await fetchNodes();
   await fetchState({ fresh: true });
-  if (state.activeTab === "etsAccess") await loadEtsAccessConfiguration();
   if (state.activeTab === "cerebrum" && state.cerebrumTab === "operations")
     await loadCerebrumOperations({ force: true });
   await fetchGaCatalog();
@@ -4559,7 +4321,6 @@ function activateSidebarTab(tabId) {
     if (!hasSelectedPlan && !hasSelectedResult && !hasDraft)
       resetTestsWorkspaceView();
   }
-  if (target === "etsAccess") loadEtsAccessConfiguration();
   if (target === "cerebrum") {
     state.activeTab = target;
     activateCerebrumTab("brain");
@@ -6563,7 +6324,7 @@ async function importFullConfig(event) {
     event && event.target && event.target.files && event.target.files[0]
       ? event.target.files[0]
       : null;
-  if (!file || !state.selectedNodeId || backupBusy.value || state.etsAccessSaving) return;
+  if (!file || !state.selectedNodeId || backupBusy.value) return;
   const nodeId = state.selectedNodeId;
   backupBusy.value = true;
   try {
@@ -6609,14 +6370,6 @@ async function importFullConfig(event) {
       testResults: data.testResults || persistedTestResults.value,
       etsAccess: data.etsAccess || null,
     });
-    // Restore replaces the saved selection and the visible draft together.
-    // Ignore any ETS request started before the import completed.
-    etsAccessLoadGeneration++;
-    state.etsAccessLoading = false;
-    state.etsAccessData = data.etsAccess || null;
-    state.etsAccessLoadedNodeId = "";
-    if (data.etsAccess) hydrateEtsAccessDraft(data.etsAccess, { force: true });
-    else await loadEtsAccessConfiguration({ force: true });
     await fetchGaCatalog();
     resetChatLearningEditor();
     resetCerebrumMemoryEditor();
@@ -7294,7 +7047,6 @@ onMounted(async () => {
   document.addEventListener("fullscreenchange", syncFullscreenState);
   await fetchNodes();
   await fetchState({ fresh: true });
-  if (state.activeTab === "etsAccess") await loadEtsAccessConfiguration();
   await fetchGaCatalog();
   if (state.activeTab === "cerebrum" && state.cerebrumTab === "learning")
     await loadChatLearningFile();
@@ -7478,218 +7230,6 @@ onBeforeUnmount(() => {
             </article>
           </div>
           <pre class="summary-pre">{{ summaryText }}</pre>
-        </section>
-
-        <section
-          v-if="state.activeTab === 'etsAccess'"
-          class="card card-ets-access"
-        >
-          <div class="card-head workspace-page-head">
-            <div class="ets-access-head-actions">
-              <span class="meta-chip"
-                >{{ state.etsAccessSelected.length }} /
-                {{ Number(etsAccessState.totalCount || 0) }} selected</span
-              >
-              <span class="meta-chip"
-                >{{ state.etsAccessReadOnly.length }} read only</span
-              >
-              <span v-if="etsAccessDirty" class="meta-chip chat-learning-dirty"
-                >Unsaved changes</span
-              >
-              <button
-                class="secondary-button"
-                type="button"
-                :disabled="
-                  !etsAccessDirty ||
-                  state.etsAccessSaving ||
-                  state.etsAccessLoading
-                "
-                @click="discardEtsAccessChanges"
-              >
-                Discard
-              </button>
-              <button
-                class="primary-button"
-                type="button"
-                :disabled="
-                  !etsAccessDirty ||
-                  state.etsAccessSaving ||
-                  state.etsAccessLoading ||
-                  backupBusy ||
-                  !etsAccessState.gateway?.configured
-                "
-                @click="saveEtsAccessConfiguration"
-              >
-                {{ state.etsAccessSaving ? "Saving..." : "Save ETS Access" }}
-              </button>
-            </div>
-          </div>
-
-          <p
-            v-if="state.etsAccessError"
-            class="error-banner ets-access-banner"
-            role="alert"
-          >
-            {{ state.etsAccessError }}
-          </p>
-          <p
-            v-if="state.etsAccessStaleGAs.length"
-            class="error-banner ets-access-banner"
-            role="status"
-          >
-            {{ state.etsAccessStaleGAs.length }} saved group address(es) are no
-            longer in the ETS catalog and will be removed when you save:
-            {{ state.etsAccessStaleGAs.slice(0, 10).join(", ")
-            }}{{ state.etsAccessStaleGAs.length > 10 ? "…" : "" }}
-          </p>
-          <div
-            v-if="!etsAccessState.gateway?.configured"
-            class="error-banner ets-access-banner"
-            role="status"
-          >
-            Select and deploy a KNX Ultimate gateway in the Cerebrum node before
-            configuring ETS access.
-          </div>
-          <div v-else>
-            <div class="ets-access-gateway-row">
-              <div>
-                <strong>{{
-                  etsAccessState.gateway.name || "KNX Ultimate gateway"
-                }}</strong>
-                <p class="area-detail-subhead">
-                  The saved selection is the operational authority for KNX reads
-                  and writes.
-                </p>
-              </div>
-              <span
-                class="pill"
-                :class="etsAccessState.configured ? 'success' : 'danger'"
-              >
-                {{
-                  etsAccessState.configured
-                    ? "Access configured"
-                    : "Access not configured"
-                }}
-              </span>
-            </div>
-
-            <div
-              v-if="!etsAccessState.configured"
-              class="ets-access-onboarding"
-            >
-              <strong>Configure ETS access before using KNX</strong>
-              <p class="area-detail-subhead">
-                Nothing is exposed until you explicitly select group addresses
-                and save.
-              </p>
-            </div>
-
-            <div class="ets-access-toolbar">
-              <label class="flow-field ets-access-search">
-                <span>Search group addresses</span>
-                <input
-                  v-model="state.etsAccessFilter"
-                  type="text"
-                  placeholder="Search GA, label, DPT or ETS path"
-                />
-              </label>
-              <div class="ets-access-bulk-actions">
-                <button
-                  class="secondary-button"
-                  type="button"
-                  @click="setMatchingEtsAccessSelection(true)"
-                >
-                  Select all matching
-                </button>
-                <button
-                  class="secondary-button"
-                  type="button"
-                  @click="setMatchingEtsAccessSelection(false)"
-                >
-                  Deselect all matching
-                </button>
-                <button
-                  class="secondary-button"
-                  type="button"
-                  @click="setMatchingEtsAccessReadOnly(true)"
-                >
-                  Read only matching
-                </button>
-                <button
-                  class="secondary-button"
-                  type="button"
-                  @click="setMatchingEtsAccessReadOnly(false)"
-                >
-                  Read/write matching
-                </button>
-              </div>
-            </div>
-
-            <div class="ets-access-list-head">
-              <span>{{ etsAccessMatchingItems.length }} matching</span>
-              <span
-                v-if="
-                  etsAccessMatchingItems.length > visibleEtsAccessItems.length
-                "
-                >Showing first {{ visibleEtsAccessItems.length }}. Refine the
-                search to see more.</span
-              >
-            </div>
-            <p v-if="state.etsAccessLoading" class="empty-state">
-              Loading ETS access...
-            </p>
-            <div
-              v-else-if="visibleEtsAccessItems.length"
-              class="ets-access-list"
-            >
-              <article
-                v-for="item in visibleEtsAccessItems"
-                :key="item.ga"
-                class="ets-access-row"
-                :class="{ selected: etsAccessSelectedSet.has(item.ga) }"
-              >
-                <label class="ets-access-select-control">
-                  <input
-                    type="checkbox"
-                    :checked="etsAccessSelectedSet.has(item.ga)"
-                    :aria-label="`Expose ${item.ga}`"
-                    @change="
-                      toggleEtsAccessSelection(item.ga, $event.target.checked)
-                    "
-                  />
-                  <span class="ets-access-ga">{{ item.ga }}</span>
-                </label>
-                <div class="ets-access-copy">
-                  <strong>{{ item.label || "Unlabeled GA" }}</strong>
-                  <span>{{
-                    item.hierarchyPath || item.etsName || "No ETS path"
-                  }}</span>
-                </div>
-                <span class="ets-access-dpt">{{
-                  item.dpt ? `DPT ${item.dpt}` : "No DPT"
-                }}</span>
-                <label
-                  class="ets-access-readonly-control"
-                  :class="{ disabled: !etsAccessSelectedSet.has(item.ga) }"
-                >
-                  <input
-                    type="checkbox"
-                    :disabled="!etsAccessSelectedSet.has(item.ga)"
-                    :checked="etsAccessReadOnlySet.has(item.ga)"
-                    :aria-label="`Read only ${item.ga}`"
-                    @change="
-                      toggleEtsAccessReadOnly(item.ga, $event.target.checked)
-                    "
-                  />
-                  <span>Read only</span>
-                </label>
-              </article>
-            </div>
-            <p v-else class="empty-state">
-              No group addresses match the current search, or the selected
-              gateway has no ETS catalog.
-            </p>
-          </div>
         </section>
 
         <section v-if="state.activeTab === 'areas'" class="card card-areas">
@@ -10008,7 +9548,7 @@ onBeforeUnmount(() => {
               <button
                 class="secondary-button"
                 type="button"
-                :disabled="!state.selectedNodeId || backupBusy || state.etsAccessSaving"
+                :disabled="!state.selectedNodeId || backupBusy"
                 @click="exportFullConfig"
               >
                 Download ZIP
@@ -10016,7 +9556,7 @@ onBeforeUnmount(() => {
               <button
                 class="secondary-button"
                 type="button"
-                :disabled="!state.selectedNodeId || backupBusy || state.etsAccessSaving"
+                :disabled="!state.selectedNodeId || backupBusy"
                 @click="triggerConfigImport"
               >
                 Restore ZIP

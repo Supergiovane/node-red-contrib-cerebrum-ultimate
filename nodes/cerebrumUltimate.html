@@ -258,6 +258,125 @@
         transform: rotate(90deg);
     }
 
+    .cerebrum-ets-access {
+        margin: 12px 0 0 17px;
+    }
+
+    .cerebrum-ets-access>h5 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .cerebrum-ets-access-hint,
+    .cerebrum-ets-access-status,
+    .cerebrum-ets-access-summary,
+    .cerebrum-ets-access-matching {
+        margin: 0 0 8px;
+        color: var(--red-ui-secondary-text-color, #777);
+        font-size: 12px;
+        line-height: 1.45;
+    }
+
+    .cerebrum-ets-access-status.error {
+        color: var(--red-ui-text-color-error, #d6615f);
+    }
+
+    .cerebrum-ets-access-dirty {
+        margin-left: 6px;
+        color: var(--red-ui-text-color-warning, #c08000);
+        font-weight: 600;
+    }
+
+    .cerebrum-ets-access-filter {
+        width: 100% !important;
+        margin-bottom: 6px;
+        box-sizing: border-box;
+    }
+
+    .cerebrum-ets-access-bulk {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 8px;
+    }
+
+    .cerebrum-ets-access-list {
+        max-height: 340px;
+        overflow-y: auto;
+        border: 1px solid var(--red-ui-form-input-border-color, #ddd);
+        border-radius: 4px;
+    }
+
+    .cerebrum-ets-access-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 8px;
+        font-size: 12px;
+    }
+
+    .cerebrum-ets-access-row+.cerebrum-ets-access-row {
+        border-top: 1px solid var(--red-ui-secondary-border-color, #eee);
+    }
+
+    .cerebrum-ets-access-row input[type="checkbox"] {
+        width: auto;
+        margin: 0;
+    }
+
+    .cerebrum-ets-access-row .cerebrum-ets-access-ga {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 78px;
+        margin: 0;
+        font-family: monospace;
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    .cerebrum-ets-access-row .cerebrum-ets-access-copy {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .cerebrum-ets-access-copy>div {
+        overflow-wrap: anywhere;
+    }
+
+    .cerebrum-ets-access-copy>div+div {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 11px;
+    }
+
+    .cerebrum-ets-access-copy>div+div,
+    .cerebrum-ets-access-dpt {
+        color: var(--red-ui-secondary-text-color, #777);
+    }
+
+    .cerebrum-ets-access-dpt {
+        flex: 0 0 auto;
+    }
+
+    .cerebrum-ets-access-row .cerebrum-ets-access-readonly {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        width: auto;
+        margin: 0;
+        cursor: pointer;
+    }
+
+    .cerebrum-ets-access-row .cerebrum-ets-access-readonly.disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+
     .cerebrum-compatible-config-actions {
         display: flex;
         justify-content: flex-end;
@@ -467,10 +586,220 @@
                 }
             };
             const t = (key, fallback) => {
-                const value = RED._(key);
+                // node._ resolves this package's catalog; RED._ alone does not.
+                const value = typeof node._ === "function" ? node._(key) : RED._(key);
                 if (!value || value === key) return fallback || "";
                 return value;
             };
+
+            // GA access (ETS Access) lives in the runtime, not in the flow: it is
+            // read from and saved to the deployed node, on Done like AI Education.
+            const etsAccess = (() => {
+                const MAX_VISIBLE = 250;
+                const $status = $("#cerebrum-ets-access-status");
+                const $editor = $("#cerebrum-ets-access-editor");
+                const $list = $("#cerebrum-ets-access-list");
+                const $filter = $("#cerebrum-ets-access-filter");
+                let open = true;
+                let request;
+                let snapshot = null;
+                let selected = new Set();
+                let readOnly = new Set();
+                let baseline = "";
+                let stale = [];
+                let saving = false;
+                let renderTimer;
+                const tp = (key, params, fallback) => {
+                    const value = typeof node._ === "function" ? node._(key, params) : RED._(key, params);
+                    if (!value || value === key) return fallback || "";
+                    return value;
+                };
+                const headers = () => {
+                    const token = resolveAccessToken();
+                    return token ? { Authorization: "Bearer " + token } : {};
+                };
+                const sorted = values => Array.from(new Set(values)).sort();
+                const fingerprint = () => JSON.stringify({ selected: sorted(selected), readOnly: sorted(readOnly) });
+                const isDirty = () => !!snapshot && !saving && fingerprint() !== baseline;
+                const items = () => (snapshot && Array.isArray(snapshot.items) ? snapshot.items : []);
+                const matching = () => {
+                    const search = String($filter.val() || "").trim().toLowerCase();
+                    if (!search) return items();
+                    return items().filter(item => [item.ga, item.label, item.etsName, item.hierarchyPath, item.dpt]
+                        .concat(Array.isArray(item.tags) ? item.tags : [])
+                        .filter(Boolean).join(" ").toLowerCase().indexOf(search) !== -1);
+                };
+                const setStatus = (text, isError) => {
+                    $status.text(text || "").toggleClass("error", !!isError).toggle(!!text);
+                };
+                const renderSummary = () => {
+                    $("#cerebrum-ets-access-counts").text(tp("cerebrumUltimate.etsAccess.counts", {
+                        selected: selected.size, total: items().length, readOnly: readOnly.size
+                    }, selected.size + " / " + items().length));
+                    $("#cerebrum-ets-access-dirty").toggle(isDirty());
+                };
+                const renderList = () => {
+                    const found = matching();
+                    const visible = found.slice(0, MAX_VISIBLE);
+                    $("#cerebrum-ets-access-matching").text(found.length > visible.length
+                        ? tp("cerebrumUltimate.etsAccess.showingFirst", { shown: visible.length, count: found.length }, "")
+                        : tp("cerebrumUltimate.etsAccess.matching", { count: found.length }, String(found.length)));
+                    $list.empty();
+                    if (!visible.length) {
+                        $("<div></div>").addClass("cerebrum-ets-access-row")
+                            .text(tp("cerebrumUltimate.etsAccess.noMatch", {}, "No group address matches the search."))
+                            .appendTo($list);
+                        return;
+                    }
+                    const readOnlyText = tp("cerebrumUltimate.etsAccess.readOnly", {}, "Read only");
+                    visible.forEach(item => {
+                        const isSelected = selected.has(item.ga);
+                        const $row = $("<div></div>").addClass("cerebrum-ets-access-row").attr("data-ga", item.ga);
+                        const $ga = $("<label></label>").addClass("cerebrum-ets-access-ga").appendTo($row);
+                        $("<input type=\"checkbox\" class=\"cerebrum-ets-access-select\">").prop("checked", isSelected).appendTo($ga);
+                        $("<span></span>").text(item.ga).appendTo($ga);
+                        const $copy = $("<div></div>").addClass("cerebrum-ets-access-copy").appendTo($row);
+                        $("<div></div>").text(item.label || item.etsName || item.ga).appendTo($copy);
+                        if (item.hierarchyPath) $("<div></div>").text(item.hierarchyPath).appendTo($copy);
+                        $("<span></span>").addClass("cerebrum-ets-access-dpt").text(item.dpt ? "DPT " + item.dpt : "").appendTo($row);
+                        const $readOnly = $("<label></label>").addClass("cerebrum-ets-access-readonly").toggleClass("disabled", !isSelected).appendTo($row);
+                        $("<input type=\"checkbox\" class=\"cerebrum-ets-access-readonly-input\">")
+                            .prop("checked", isSelected && readOnly.has(item.ga))
+                            .prop("disabled", !isSelected)
+                            .appendTo($readOnly);
+                        $("<span></span>").text(readOnlyText).appendTo($readOnly);
+                        $row.appendTo($list);
+                    });
+                };
+                const render = () => {
+                    renderSummary();
+                    renderList();
+                };
+                const hydrate = data => {
+                    snapshot = data || null;
+                    const catalog = new Set(items().map(item => item.ga));
+                    const savedSelected = Array.isArray(snapshot && snapshot.exposedGAs) ? snapshot.exposedGAs : [];
+                    const savedReadOnly = Array.isArray(snapshot && snapshot.readOnlyGAs) ? snapshot.readOnlyGAs : [];
+                    selected = new Set(savedSelected.filter(ga => catalog.has(ga)));
+                    readOnly = new Set(savedReadOnly.filter(ga => selected.has(ga)));
+                    stale = savedSelected.filter(ga => !catalog.has(ga));
+                    baseline = JSON.stringify({ selected: sorted(savedSelected), readOnly: sorted(savedReadOnly) });
+                };
+                const showSnapshot = () => {
+                    const gateway = (snapshot && snapshot.gateway) || {};
+                    const editorGateway = String($("#node-input-server").val() || "").trim();
+                    if (!gateway.configured) {
+                        $editor.hide();
+                        setStatus(tp("cerebrumUltimate.etsAccess.deployFirst", {}, "Select a KNX Ultimate gateway and deploy to choose the group addresses."));
+                        return;
+                    }
+                    if (editorGateway && editorGateway !== "_ADD_" && editorGateway !== gateway.id) {
+                        $editor.hide();
+                        setStatus(tp("cerebrumUltimate.etsAccess.gatewayChanged", {}, "Deploy to choose the group addresses of the selected gateway."));
+                        return;
+                    }
+                    if (!items().length) {
+                        $editor.hide();
+                        setStatus(tp("cerebrumUltimate.etsAccess.noCatalog", {}, "The gateway has no ETS catalog: import the ETS file in the KNX Ultimate gateway."));
+                        return;
+                    }
+                    const notes = [];
+                    if (!snapshot.configured) notes.push(tp("cerebrumUltimate.etsAccess.notConfigured", {}, "Nothing is exposed until you select group addresses and press Done."));
+                    if (stale.length) notes.push(tp("cerebrumUltimate.etsAccess.stale", { count: stale.length, list: stale.slice(0, 10).join(", ") + (stale.length > 10 ? "…" : "") }, ""));
+                    setStatus(notes.join(" "));
+                    $editor.show();
+                    render();
+                };
+                const load = () => {
+                    if (!nodeId) return;
+                    setStatus(tp("cerebrumUltimate.etsAccess.loading", {}, "Loading group addresses..."));
+                    request = $.ajax({
+                        url: resolveAdminRoot() + "/cerebrumUltimate/sidebar/ets-access",
+                        data: { nodeId: nodeId }, dataType: "json", cache: false, headers: headers()
+                    }).done(data => {
+                        if (!open) return;
+                        hydrate(data && data.etsAccess);
+                        showSnapshot();
+                    }).fail(xhr => {
+                        if (!open || xhr.statusText === "abort") return;
+                        $editor.hide();
+                        setStatus(xhr.status === 404
+                            ? tp("cerebrumUltimate.etsAccess.deployFirst", {}, "Select a KNX Ultimate gateway and deploy to choose the group addresses.")
+                            : (xhr.responseJSON && xhr.responseJSON.error) || tp("cerebrumUltimate.etsAccess.error", {}, "Unable to read or save the GA access."), xhr.status !== 404);
+                    });
+                };
+                const save = () => {
+                    if (!isDirty()) return $.Deferred().resolve().promise();
+                    saving = true;
+                    $editor.find("input, button").prop("disabled", true);
+                    setStatus(tp("cerebrumUltimate.etsAccess.saving", {}, "Saving GA access..."));
+                    return $.ajax({
+                        url: resolveAdminRoot() + "/cerebrumUltimate/sidebar/ets-access/save",
+                        method: "POST", contentType: "application/json", dataType: "json", headers: headers(),
+                        data: JSON.stringify({ nodeId: nodeId, configured: true, exposedGAs: sorted(selected), readOnlyGAs: sorted(readOnly) })
+                    }).done(data => {
+                        saving = false;
+                        if (!open) return;
+                        $editor.find("input, button").prop("disabled", false);
+                        hydrate(data && data.etsAccess);
+                        showSnapshot();
+                    }).fail(xhr => {
+                        saving = false;
+                        if (!open) return;
+                        $editor.find("input, button").prop("disabled", false);
+                        render();
+                        const message = (xhr.responseJSON && xhr.responseJSON.error) || tp("cerebrumUltimate.etsAccess.error", {}, "Unable to read or save the GA access.");
+                        setStatus(message, true);
+                        RED.notify(message, "error");
+                    });
+                };
+                $list.on("change", ".cerebrum-ets-access-select", function () {
+                    const ga = $(this).closest(".cerebrum-ets-access-row").attr("data-ga");
+                    if (this.checked) selected.add(ga);
+                    else { selected.delete(ga); readOnly.delete(ga); }
+                    $(this).closest(".cerebrum-ets-access-row").find(".cerebrum-ets-access-readonly")
+                        .toggleClass("disabled", !this.checked)
+                        .find("input").prop("disabled", !this.checked).prop("checked", this.checked && readOnly.has(ga));
+                    renderSummary();
+                });
+                $list.on("change", ".cerebrum-ets-access-readonly-input", function () {
+                    const ga = $(this).closest(".cerebrum-ets-access-row").attr("data-ga");
+                    if (!selected.has(ga)) return;
+                    if (this.checked) readOnly.add(ga);
+                    else readOnly.delete(ga);
+                    renderSummary();
+                });
+                $editor.on("click", "[data-ets-bulk]", function (evt) {
+                    evt.preventDefault();
+                    const action = $(this).attr("data-ets-bulk");
+                    matching().forEach(item => {
+                        if (action === "select") selected.add(item.ga);
+                        else if (action === "deselect") { selected.delete(item.ga); readOnly.delete(item.ga); }
+                        else if (action === "readOnly" && selected.has(item.ga)) readOnly.add(item.ga);
+                        else if (action === "readWrite") readOnly.delete(item.ga);
+                    });
+                    render();
+                });
+                $filter.on("input", () => {
+                    clearTimeout(renderTimer);
+                    renderTimer = setTimeout(renderList, 150);
+                });
+                $("#node-input-server").on("change.cerebrumEtsAccess", () => {
+                    if (snapshot) showSnapshot();
+                });
+                load();
+                return {
+                    isDirty,
+                    isSaving: () => saving,
+                    save,
+                    destroy: () => {
+                        open = false;
+                        clearTimeout(renderTimer);
+                        if (request) request.abort();
+                        $("#node-input-server").off("change.cerebrumEtsAccess");
+                    }
+                };
+            })();
 
             let educationEditorOpen = true;
             let educationLoadRequest;
@@ -527,7 +856,13 @@
             });
             $educationDone.on("click", event => {
                 event.preventDefault();
-                if (!educationEditorOpen || educationSaving || $educationDone.hasClass("disabled")) return;
+                if (!educationEditorOpen || educationSaving || etsAccess.isSaving() || $educationDone.hasClass("disabled")) return;
+                if (etsAccess.isDirty()) {
+                    etsAccess.save().done(() => {
+                        if (educationEditorOpen) $educationDone.trigger("click");
+                    });
+                    return;
+                }
                 const content = String($education.val() || "");
                 if (!educationRevision || content === savedEducation) {
                     $originalDone.trigger("click");
@@ -572,6 +907,7 @@
             const destroyAiEducationEditor = () => {
                 if (!educationEditorOpen) return;
                 educationEditorOpen = false;
+                etsAccess.destroy();
                 if (educationLoadRequest) educationLoadRequest.abort();
                 if (educationShade) educationShade.removeEventListener("click", confirmEducationFromShade, true);
                 RED.events.off("editor:close", destroyAiEducationEditor);
@@ -1014,14 +1350,11 @@
             };
             loadCerebrumOverview();
 
-            const openCerebrumWebPage = function (view) {
+            const openCerebrumWebPage = function () {
                 const adminRoot = resolveAdminRoot();
                 const targetBase = adminRoot + "/cerebrumUltimate/sidebar/page";
                 const params = new URLSearchParams();
                 if (nodeId) params.set("nodeId", nodeId);
-                if (view === "ets-access") {
-                    params.set("tab", "etsAccess");
-                }
                 const accessToken = resolveAccessToken();
                 if (accessToken) params.set("access_token", accessToken);
                 const target = targetBase + (params.toString() ? ("?" + params.toString()) : "");
@@ -1032,11 +1365,6 @@
             $("#cerebrum-open-web-page-vue").on("click", function (evt) {
                 evt.preventDefault();
                 openCerebrumWebPage();
-            });
-
-            $("#cerebrum-open-ets-access").on("click", function (evt) {
-                evt.preventDefault();
-                openCerebrumWebPage("ets-access");
             });
 
             const setRefreshModelsBusy = (busy) => {
@@ -1622,10 +1950,25 @@
                             <label for="node-input-server"><i class="fa fa-server"></i> <span data-i18n="cerebrumUltimate.properties.server"></span></label>
                             <input type="text" id="node-input-server" style="width:70%;">
                         </div>
-                        <div class="cerebrum-compatible-config-actions">
-                            <button type="button" class="red-ui-button" id="cerebrum-open-ets-access">
-                                <i class="fa fa-external-link"></i> <span data-i18n="cerebrumUltimate.buttons.openEtsAccess"></span>
-                            </button>
+                        <div id="cerebrum-ets-access" class="cerebrum-ets-access">
+                            <h5><i class="fa fa-key"></i> <span data-i18n="cerebrumUltimate.sections.etsAccess"></span></h5>
+                            <p class="cerebrum-ets-access-hint" data-i18n="cerebrumUltimate.messages.etsAccessHint"></p>
+                            <div id="cerebrum-ets-access-status" class="cerebrum-ets-access-status"></div>
+                            <div id="cerebrum-ets-access-editor" style="display:none;">
+                                <div class="cerebrum-ets-access-summary">
+                                    <span id="cerebrum-ets-access-counts"></span>
+                                    <span id="cerebrum-ets-access-dirty" class="cerebrum-ets-access-dirty" style="display:none;" data-i18n="cerebrumUltimate.etsAccess.unsaved"></span>
+                                </div>
+                                <input type="text" id="cerebrum-ets-access-filter" class="cerebrum-ets-access-filter" autocomplete="off" data-i18n="[placeholder]cerebrumUltimate.etsAccess.searchPlaceholder">
+                                <div class="cerebrum-ets-access-bulk">
+                                    <button type="button" class="red-ui-button red-ui-button-small" data-ets-bulk="select"><span data-i18n="cerebrumUltimate.etsAccess.selectMatching"></span></button>
+                                    <button type="button" class="red-ui-button red-ui-button-small" data-ets-bulk="deselect"><span data-i18n="cerebrumUltimate.etsAccess.deselectMatching"></span></button>
+                                    <button type="button" class="red-ui-button red-ui-button-small" data-ets-bulk="readOnly"><span data-i18n="cerebrumUltimate.etsAccess.readOnlyMatching"></span></button>
+                                    <button type="button" class="red-ui-button red-ui-button-small" data-ets-bulk="readWrite"><span data-i18n="cerebrumUltimate.etsAccess.readWriteMatching"></span></button>
+                                </div>
+                                <div id="cerebrum-ets-access-matching" class="cerebrum-ets-access-matching"></div>
+                                <div id="cerebrum-ets-access-list" class="cerebrum-ets-access-list"></div>
+                            </div>
                         </div>
                     </details>
                     <details id="cerebrum-compatible-unifi" class="cerebrum-compatible-config" style="display:none;">
