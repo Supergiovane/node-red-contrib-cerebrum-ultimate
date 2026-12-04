@@ -257,7 +257,7 @@
       "deployFirst": "Seleziona un gateway KNX Ultimate e fai il Deploy di questo nodo per scegliere gli indirizzi di gruppo che Cerebrum può usare.",
       "gatewayChanged": "Fai il Deploy per scegliere gli indirizzi di gruppo del gateway appena selezionato.",
       "noCatalog": "Il gateway non ha un catalogo ETS: importa il progetto ETS nel gateway KNX Ultimate.",
-      "notConfigured": "Nulla è esposto finché non selezioni gli indirizzi di gruppo e premi Fatto.",
+      "notConfigured": "Tutti gli indirizzi di gruppo sono abilitati, anche quelli aggiunti in seguito in ETS, finché non cambi la selezione e premi Fatto.",
       "stale": "__count__ indirizzi salvati non sono più nel catalogo ETS e verranno rimossi quando premi Fatto: __list__",
       "counts": "__selected__ di __total__ selezionati · __readOnly__ in sola lettura",
       "unsaved": "Non salvato: premi Fatto per salvare.",

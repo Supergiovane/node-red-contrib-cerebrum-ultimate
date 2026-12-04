@@ -254,7 +254,7 @@
       "deployFirst": "请选择 KNX Ultimate 网关并部署此节点，以选择 Cerebrum 可使用的组地址。",
       "gatewayChanged": "请部署后再选择新选网关的组地址。",
       "noCatalog": "该网关没有 ETS 目录：请在 KNX Ultimate 网关中导入 ETS 项目。",
-      "notConfigured": "在选择组地址并点击完成之前，不会公开任何内容。",
+      "notConfigured": "在您更改选择并点击完成之前，所有组地址（包括之后在 ETS 中添加的）都处于启用状态。",
       "stale": "__count__ 个已保存的组地址已不在 ETS 目录中，点击完成时将被移除：__list__",
       "counts": "已选 __selected__ / __total__ · __readOnly__ 个只读",
       "unsaved": "未保存：点击完成以保存。",

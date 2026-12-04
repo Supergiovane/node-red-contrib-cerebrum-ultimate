@@ -7,13 +7,14 @@ const buildCerebrumKnxAvailabilityContext = ({ access = {}, gatewayConnection, a
   const count = value => Math.max(0, Math.floor(Number(value) || 0))
   const gatewayConfigured = access.gateway?.configured === true
   const catalogObjects = count(access.totalCount)
-  const readableObjects = access.configured === true ? count(access.selectedCount) : 0
+  // A selection never saved enables the whole catalog (allByDefault).
+  const readableObjects = access.configured === true || access.allByDefault === true ? count(access.selectedCount) : 0
   const writableObjects = Math.max(0, readableObjects - count(access.readOnlyCount))
   const catalogStatus = !gatewayConfigured
     ? 'gateway_missing'
     : !catalogObjects
         ? 'catalog_empty'
-        : access.configured !== true
+        : access.configured !== true && access.allByDefault !== true
           ? 'access_not_configured'
           : !count(access.requestedSelectionCount)
               ? 'nothing_selected'

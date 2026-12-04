@@ -254,7 +254,7 @@
       "deployFirst": "Wählen Sie ein KNX-Ultimate-Gateway und deployen Sie diesen Knoten, um die Gruppenadressen für Cerebrum auszuwählen.",
       "gatewayChanged": "Deployen Sie, um die Gruppenadressen des neu gewählten Gateways auszuwählen.",
       "noCatalog": "Das Gateway hat keinen ETS-Katalog: Importieren Sie das ETS-Projekt im KNX-Ultimate-Gateway.",
-      "notConfigured": "Nichts ist freigegeben, bis Sie Gruppenadressen auswählen und auf Fertig klicken.",
+      "notConfigured": "Alle Gruppenadressen sind freigegeben, auch später in ETS hinzugefügte, bis Sie die Auswahl ändern und auf Fertig klicken.",
       "stale": "__count__ gespeicherte Gruppenadressen sind nicht mehr im ETS-Katalog und werden beim Klick auf Fertig entfernt: __list__",
       "counts": "__selected__ von __total__ ausgewählt · __readOnly__ nur lesen",
       "unsaved": "Nicht gespeichert: Klicken Sie auf Fertig.",

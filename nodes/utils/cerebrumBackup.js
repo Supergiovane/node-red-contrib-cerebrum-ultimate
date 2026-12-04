@@ -5,6 +5,7 @@ const path = require('path')
 const crypto = require('crypto')
 const os = require('os')
 const { validateCerebrumSharedArchive } = require('./cerebrumSharedArchive')
+const { readNodeRedNodeList } = require('./nodeRedNodeList')
 
 const MAX_BACKUP_BYTES = 256 * 1024 * 1024
 // Only JSON metadata is held in memory. ZIPs and their daily archives use disk.
@@ -293,8 +294,7 @@ function buildPortableCerebrumNode (node, config, etsAccess) {
 function readInstalledUltimatePackages (RED) {
   const dependencies = {}
   try {
-    const getNodeList = RED && RED.nodes && RED.nodes.getNodeList
-    const nodeSets = typeof getNodeList === 'function' ? getNodeList.call(RED.nodes) : []
+    const nodeSets = readNodeRedNodeList(RED)
     for (const info of Array.isArray(nodeSets) ? nodeSets.slice(0, 5000) : []) {
       const moduleName = String(info && info.module ? info.module : '').trim().slice(0, 240)
       if (!moduleName.toLowerCase().includes('-ultimate')) continue

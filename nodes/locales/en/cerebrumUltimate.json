@@ -257,7 +257,7 @@
       "deployFirst": "Select a KNX Ultimate gateway and deploy this node to choose the group addresses Cerebrum may use.",
       "gatewayChanged": "Deploy to choose the group addresses of the newly selected gateway.",
       "noCatalog": "The gateway has no ETS catalog: import the ETS project in the KNX Ultimate gateway.",
-      "notConfigured": "Nothing is exposed until you select group addresses and press Done.",
+      "notConfigured": "All group addresses are enabled, including ones added to ETS later, until you change the selection and press Done.",
       "stale": "__count__ saved group addresses are no longer in the ETS catalog and will be removed when you press Done: __list__",
       "counts": "__selected__ of __total__ selected · __readOnly__ read only",
       "unsaved": "Unsaved: press Done to save.",

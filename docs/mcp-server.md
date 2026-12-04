@@ -67,13 +67,15 @@ Tools are grouped; only the groups you tick are published. A tool also stays hid
 | Cameras | `camera_list`, `camera_snapshot` | Camera list and current snapshots as images. **Private.** | off |
 | Device control | `knx_write`, `integration_write` | Send KNX commands and run the write operations of integrations. **Physical effects**, see below. | on |
 
-Only the KNX group addresses selected in **ETS Access** are visible, in the catalog, the history and the device states alike.
+Only the KNX group addresses selected in **ETS Access** are visible, in the catalog, the history and the device states alike. Until a selection is saved there, all of them are enabled.
+
+`home_list_states` is lenient with local models: a query such as `all`, `*` or `tutti` lists everything, area names ignore case, spaces and underscores (an unknown area is searched in the labels instead), numbers sent as text are accepted, and an empty result returns the available areas and sources with a hint to retry.
 
 ## Device control
 
 With **Device control** ticked, two more tools are published:
 
-- `knx_write` writes one KNX group address. It accepts only the addresses selected in **ETS Access** and *not* marked read-only there, and checks the value against the address's DPT, exactly like commands from Cerebrum's chat. The command leaves on Cerebrum's KNX output, so that output must be wired to a KNX Ultimate node, as for the chat. It appears only when a KNX gateway is configured.
+- `knx_write` writes one KNX group address. It accepts only the addresses selected in **ETS Access** and *not* marked read-only there, and checks the value against the address's DPT, exactly like commands from Cerebrum's chat. The command leaves on Cerebrum's KNX output, so that output must be wired to a KNX Ultimate node, as for the chat. It appears only when a KNX gateway is configured. As `destination` it takes the group address, or the exact ETS name of the object (for example `Luce sala tecnica`): this helps clients that show the model only tool names and parameters, such as LM Studio. A name that is not exact, or shared by more than one object, sends nothing and returns the candidates with their group addresses.
 - `integration_write` runs a write operation declared by a connected integration. `integrations_list` then also shows each integration's `writeOperations` and their arguments. Today these are:
   - **Home Assistant** (through Cerebrum's Home Assistant link): `write-entity` switches a `light`, `switch` or `input_boolean` entity with `turn_on`, `turn_off` or `toggle`.
   - **TTS Ultimate**: `speak` announces a text on the speakers of a TTS Ultimate node.

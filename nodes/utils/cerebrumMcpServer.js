@@ -55,6 +55,33 @@ const valueMatchesType = (value, type) => {
   return true
 }
 
+// Local models often send numbers and booleans as text ("50", "true") and null
+// for arguments they do not use: accept those instead of failing the call.
+const coerceCerebrumMcpArguments = (schema, args) => {
+  if (!isPlainObject(args)) return args
+  const properties = isPlainObject(schema && schema.properties) ? schema.properties : {}
+  const result = { ...args }
+  Object.entries(properties).forEach(([key, definition]) => {
+    if (!Object.prototype.hasOwnProperty.call(result, key) || !isPlainObject(definition)) return
+    const value = result[key]
+    const types = Array.isArray(definition.type) ? definition.type : definition.type ? [definition.type] : []
+    if (!types.length || types.some(type => valueMatchesType(value, type))) return
+    if (value === null && !(Array.isArray(schema.required) && schema.required.includes(key))) {
+      delete result[key]
+      return
+    }
+    if (typeof value !== 'string') return
+    const trimmed = value.trim()
+    if ((types.includes('integer') || types.includes('number')) && /^-?\d+(\.\d+)?$/.test(trimmed)) {
+      const number = Number(trimmed)
+      if (types.includes('number') || Number.isInteger(number)) result[key] = number
+    } else if (types.includes('boolean') && /^(true|false)$/i.test(trimmed)) {
+      result[key] = trimmed.toLowerCase() === 'true'
+    }
+  })
+  return result
+}
+
 // Validates the first level of a tool input schema. Handlers still normalize
 // every value through Cerebrum's existing validators.
 const validateCerebrumMcpArguments = (schema, args) => {
@@ -164,9 +191,10 @@ const createCerebrumMcpServer = ({
 
   const callTool = async (id, params, context) => {
     const name = isPlainObject(params) ? params.name : undefined
-    const args = isPlainObject(params) && params.arguments !== undefined ? params.arguments : {}
+    const received = isPlainObject(params) && params.arguments != null ? params.arguments : {}
     const tool = currentTools().find(candidate => candidate.name === name)
     if (!tool) return rpcError(id, JSON_RPC.INVALID_PARAMS, `Unknown or disabled tool: ${String(name || '')}`)
+    const args = coerceCerebrumMcpArguments(tool.inputSchema, received)
     const startedAt = Date.now()
     const report = entry => {
       try { onToolCall({ name: tool.name, args, durationMs: Date.now() - startedAt, context, ...entry }) } catch (error) { /* logging never breaks a call */ }
@@ -310,6 +338,7 @@ const createCerebrumMcpHttpHandler = ({ resolveEndpoint, maxBodyBytes = CEREBRUM
 
 module.exports = {
   CEREBRUM_MCP_MAX_RESULT_BYTES,
+  coerceCerebrumMcpArguments,
   CEREBRUM_MCP_PROTOCOL_VERSIONS,
   createCerebrumMcpHttpHandler,
   createCerebrumMcpServer,

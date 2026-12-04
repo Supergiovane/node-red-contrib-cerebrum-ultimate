@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **ETS Access**: until you save a selection, every group address of the ETS catalog is enabled (readable and writable), including addresses added to ETS later. Before, nothing was exposed until you selected the addresses and pressed **Done**, so a new Cerebrum node showed no KNX devices to its chat and MCP clients. A saved selection is unchanged.
+- MCP server, `home_list_states` works better with local models (LM Studio and similar): `all`, `*` or `tutti` as query list everything instead of searching that word; area names ignore case, spaces and underscores, and an area that does not exist is searched in the labels; an empty result explains why and lists the areas and sources to retry with. Every MCP tool now accepts numbers and booleans sent as text and `null` for arguments it does not use.
+- MCP server: with a KNX gateway configured, `knx_catalog` and `knx_write` are published from the start, even while the ETS catalog is still loading after Node-RED starts; until it is ready they answer to retry in a minute. MCP clients read the tool list once, when they connect: a client connected right after a restart (LM Studio, for example) kept a list without the KNX tools and could not operate KNX devices.
+- MCP server: `integrations_list` now lists KNX too, as built into Cerebrum, with the tools to use for it (`knx_catalog`, `knx_write`, `knx_history`). Before, a model that looked for KNX among the integrations did not find it and tried to operate KNX lights with `integration_write`.
+- MCP server: when `integration_write` receives an unknown `providerId` (models often invent one for KNX, such as `KNX-System`), the error lists the valid providerIds and explains that KNX is operated with `knx_catalog` and then `knx_write`.
+- MCP server, `knx_write` also accepts the exact ETS name of the object as `destination` (for example `Luce sala tecnica`), for clients such as LM Studio that show the model only tool names and parameters. A name that is not exact, or shared by more than one object, sends nothing: the error lists the candidates with their group addresses. Read-only and security objects are still refused.
+- Fix **Compatible nodes detected** staying empty on a Cerebrum node just added to a flow, even with KNX Ultimate installed and a gateway already configured. Cerebrum asked Node-RED for the installed packages through an API that Node-RED does not give to nodes, so it never found any: it now reads them from Node-RED's own node registry. The same fix makes installed `-ultimate` packages visible again to the AI inventory, to JavaScript routines and to the migration backup.
+
 ## 1.0.11 - 2026-11-30
 
 - **ETS Access** (the group addresses Cerebrum may use) has moved from the web page to the node settings: **Cerebrum (BETA)** tab, inside **KNX Ultimate** under **Compatible nodes detected**. Search, select, mark read-only and press **Done** to save. The saved selection is unchanged.

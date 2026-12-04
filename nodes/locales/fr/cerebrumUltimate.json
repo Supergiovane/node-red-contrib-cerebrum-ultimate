@@ -254,7 +254,7 @@
       "deployFirst": "Sélectionnez une passerelle KNX Ultimate et déployez ce nœud pour choisir les adresses de groupe utilisables par Cerebrum.",
       "gatewayChanged": "Déployez pour choisir les adresses de groupe de la passerelle nouvellement sélectionnée.",
       "noCatalog": "La passerelle n’a pas de catalogue ETS : importez le projet ETS dans la passerelle KNX Ultimate.",
-      "notConfigured": "Rien n’est exposé tant que vous ne sélectionnez pas d’adresses de groupe et n’appuyez pas sur Terminé.",
+      "notConfigured": "Toutes les adresses de groupe sont activées, y compris celles ajoutées plus tard dans ETS, jusqu’à ce que vous modifiiez la sélection et appuyiez sur Terminé.",
       "stale": "__count__ adresses enregistrées ne sont plus dans le catalogue ETS et seront supprimées en appuyant sur Terminé : __list__",
       "counts": "__selected__ sur __total__ sélectionnées · __readOnly__ en lecture seule",
       "unsaved": "Non enregistré : appuyez sur Terminé.",

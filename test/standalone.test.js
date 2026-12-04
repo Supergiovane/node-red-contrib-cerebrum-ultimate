@@ -141,9 +141,7 @@ describe('Cerebrum Ultimate standalone package', () => {
       .map(filePath => path.relative(packageRoot, filePath))
       .sort()
     expect(inventoryReaders).to.deep.equal([
-      'nodes/utils/cerebrumBackup.js',
-      'nodes/utils/cerebrumLearning.js',
-      'nodes/utils/cerebrumRuntimeCode.js'
+      'nodes/utils/nodeRedNodeList.js'
     ])
 
     const editorSource = fs.readFileSync(path.join(packageRoot, 'nodes', 'cerebrumUltimate.html'), 'utf8')

@@ -13,6 +13,7 @@ const {
   createCerebrumMcpHttpHandler,
   createCerebrumMcpServer,
   generateCerebrumMcpToken,
+  coerceCerebrumMcpArguments,
   tokensMatch,
   validateCerebrumMcpArguments
 } = require('../nodes/utils/cerebrumMcpServer')
@@ -120,6 +121,17 @@ describe('Cerebrum MCP protocol server', () => {
     expect(validateCerebrumMcpArguments(schema, [])).to.deep.equal(['arguments must be an object'])
   })
 
+  it('accepts numbers and booleans sent as text and null for unused arguments, as local models send them', async () => {
+    const schema = { type: 'object', properties: { n: { type: 'integer' }, x: { type: 'number' }, on: { type: 'boolean' }, text: { type: 'string' } }, required: ['text'], additionalProperties: false }
+    expect(coerceCerebrumMcpArguments(schema, { n: ' 50 ', x: '2.5', on: 'TRUE', text: '7' })).to.deep.equal({ n: 50, x: 2.5, on: true, text: '7' })
+    expect(coerceCerebrumMcpArguments(schema, { n: null, text: null })).to.deep.equal({ text: null })
+    expect(coerceCerebrumMcpArguments(schema, { n: '1.5', on: 'yes' })).to.deep.equal({ n: '1.5', on: 'yes' })
+    const server = createCerebrumMcpServer({ listTools: () => [{ name: 'count', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 9 } }, additionalProperties: false }, handler: async args => args }] })
+    expect(textOf(await server.handleMessage(rpc('tools/call', { name: 'count', arguments: { limit: '5' } })))).to.deep.equal({ limit: 5 })
+    expect(textOf(await server.handleMessage(rpc('tools/call', { name: 'count', arguments: null })))).to.deep.equal({})
+    expect((await server.handleMessage(rpc('tools/call', { name: 'count', arguments: { limit: '50' } }))).result.isError).to.equal(true)
+  })
+
   it('generates strong tokens and compares them in constant time', () => {
     const token = generateCerebrumMcpToken()
     expect(token).to.match(/^[A-Za-z0-9_-]{43}$/)
@@ -219,6 +231,23 @@ describe('Cerebrum MCP tools', () => {
     expect(page).to.not.have.property('areas')
   })
 
+  it('reads "all" as no filter, tolerates area spelling and explains empty results', async () => {
+    const tools = buildCerebrumMcpTools({ groups: ['states'], getStates: () => states.concat({ key: 'hue:1', source: 'hue', objectId: '1', label: 'Lampada divano', area: 'living_room', kind: 'light' }) })
+    for (const query of ['all', '*', 'Tutti', ' ALL ']) {
+      expect(textOf({ result: await call(tools, 'home_list_states', { query }) }).totalMatches, query).to.equal(4)
+    }
+    expect(textOf({ result: await call(tools, 'home_list_states', { area: 'Living Room' }) }).items.map(item => item.key)).to.deep.equal(['hue:1'])
+    // An unknown area name is searched in the labels instead of returning nothing.
+    expect(textOf({ result: await call(tools, 'home_list_states', { area: 'soggiorno' }) }).items.map(item => item.key)).to.deep.equal(['knx:2/1/1'])
+    const byWord = textOf({ result: await call(tools, 'home_list_states', { area: 'Divano' }) })
+    expect(byWord.items.map(item => item.key)).to.deep.equal(['hue:1'])
+    expect(byWord.note).to.contain('No area is named "Divano"')
+    const none = textOf({ result: await call(tools, 'home_list_states', { query: 'sauna' }) })
+    expect(none.totalMatches).to.equal(0)
+    expect(none.areas).to.include({ Cucina: 1, living_room: 1 })
+    expect(none.note).to.contain('Nothing matched')
+  })
+
   it('searches the ETS catalog through the existing retrieval code', async () => {
     const catalog = [{ ga: '1/1/1', label: 'Luce cucina', dpt: '1.001', area: 'Cucina' }, { ga: '2/1/1', label: 'Temperatura soggiorno', dpt: '9.001', area: 'Soggiorno' }]
     const tools = buildCerebrumMcpTools({ groups: ['catalog'], getCatalog: () => catalog })
@@ -276,6 +305,99 @@ describe('Cerebrum MCP tools', () => {
     expect(lock.content[0].text).to.contain('security device')
     expect((await call(tools, 'knx_write', { destination: '9/9/9', value: true })).content[0].text).to.contain('not exposed')
     expect(sent).to.deep.equal([{ destination: '1/1/1', value: true, reason: 'user asked' }, { destination: '1/1/2', value: false, reason: '' }])
+  })
+
+  it('publishes the KNX tools before the ETS catalog is loaded, for clients that keep the first tool list', async () => {
+    let catalog = []
+    const sent = []
+    const options = {
+      groups: ['catalog', 'control'],
+      getCatalog: () => catalog,
+      knxConfigured: () => true,
+      writeKnx: async command => { sent.push(command); return { sent: true } }
+    }
+    // Listed right after Node-RED started: the catalog is still empty.
+    const tools = buildCerebrumMcpTools(options)
+    expect(tools.map(tool => tool.name)).to.deep.equal(['knx_catalog', 'knx_write', 'integration_write'])
+    const early = await call(tools, 'knx_write', { destination: '0/1/26', value: false })
+    expect(early.isError).to.equal(true)
+    expect(early.content[0].text).to.contain('not available yet')
+    expect((await call(tools, 'knx_catalog', { operation: 'search', query: 'luce' })).content[0].text).to.contain('not available yet')
+    // The same tool list keeps working once the catalog is loaded.
+    catalog = [{ ga: '0/1/26', label: 'Luce sala tecnica', dpt: '1.001' }]
+    expect((await call(tools, 'knx_catalog', { operation: 'search', query: 'sala tecnica' })).content[0].text).to.contain('0/1/26')
+    expect((await call(tools, 'knx_write', { destination: '0/1/26', value: false })).isError).to.equal(undefined)
+    expect(sent).to.deep.equal([{ destination: '0/1/26', value: false, reason: '' }])
+    // Without a KNX gateway, or with every loaded address read-only, nothing KNX is published.
+    expect(buildCerebrumMcpTools({ ...options, knxConfigured: () => false, getCatalog: () => [] }).map(tool => tool.name)).to.deep.equal(['integration_write'])
+    expect(buildCerebrumMcpTools({ ...options, getCatalog: () => [{ ga: '2/1/1', label: 'Temperatura', dpt: '9.001', readOnly: true }] }).map(tool => tool.name)).to.deep.equal(['knx_catalog', 'integration_write'])
+  })
+
+  it('lists KNX in integrations_list as built in, pointing to its own tools', async () => {
+    let catalog = []
+    const options = {
+      groups: ['integrations', 'catalog', 'control'],
+      getCatalog: () => catalog,
+      knxConfigured: () => true,
+      writeKnx: async () => ({ sent: true })
+    }
+    const tools = buildCerebrumMcpTools(options)
+    const loading = textOf({ result: await call(tools, 'integrations_list') })
+    expect(loading.providers[0]).to.include({ providerId: 'knx', builtIn: true, groupAddresses: 0 })
+    expect(loading.providers[0].tools).to.deep.equal(['knx_catalog', 'knx_write'])
+    expect(loading.providers[0].note).to.contain('do not use integration_read or integration_write').and.contain('knx_write').and.contain('not loaded yet')
+    catalog = [{ ga: '0/1/26', label: 'Luce sala tecnica', dpt: '1.001' }]
+    const ready = textOf({ result: await call(tools, 'integrations_list') })
+    expect(ready.providers[0].groupAddresses).to.equal(1)
+    expect(ready.providers[0].note).to.not.contain('not loaded yet')
+    // Without KNX tools (no gateway, or those groups off) KNX is not listed.
+    const noKnx = textOf({ result: await call(buildCerebrumMcpTools({ groups: ['integrations'] }), 'integrations_list') })
+    expect(noKnx.providers).to.deep.equal([])
+  })
+
+  it('points a model that guesses a KNX provider in integration_write to knx_catalog and knx_write', async () => {
+    const tools = buildCerebrumMcpTools({
+      groups: ['catalog', 'control'],
+      getCatalog: () => [{ ga: '0/1/26', label: 'Luce sala tecnica', dpt: '1.001' }],
+      knxConfigured: () => true,
+      writeKnx: async () => ({ sent: true })
+    })
+    const guessed = await call(tools, 'integration_write', { providerId: 'KNX-System', operation: 'TurnOff' })
+    expect(guessed.isError).to.equal(true)
+    expect(guessed.content[0].text).to.contain("Unknown providerId 'KNX-System'").and.contain('knx_catalog').and.contain('knx_write')
+    // Without knx_write there is no KNX hint.
+    const noKnx = await call(buildCerebrumMcpTools({ groups: ['control'] }), 'integration_write', { providerId: 'KNX-System', operation: 'TurnOff' })
+    expect(noKnx.content[0].text).to.contain('Unknown providerId').and.not.contain('knx_write')
+  })
+
+  it('accepts the exact ETS name in knx_write and sends nothing for a name that is not exact', async () => {
+    const sent = []
+    const tools = buildCerebrumMcpTools({
+      groups: ['control'],
+      getCatalog: () => [
+        { ga: '0/1/26', label: 'Luce sala tecnica', etsName: '(Attuatori luci->Luci piano terra) Luce sala tecnica', dpt: '1.001' },
+        { ga: '0/1/27', label: 'Luce sala tecnica Stato', dpt: '1.001' },
+        { ga: '0/2/1', label: 'Luce cucina', dpt: '1.001' },
+        { ga: '0/2/2', label: 'Luce cucina', dpt: '1.001' },
+        { ga: '3/1/1', label: 'Serratura porta ingresso', dpt: '1.001' }
+      ],
+      knxConfigured: () => true,
+      writeKnx: async command => { sent.push(command); return { sent: true } }
+    })
+    // Exact name, any case: resolved to its group address.
+    expect((await call(tools, 'knx_write', { destination: 'luce SALA tecnica', value: false })).isError).to.equal(undefined)
+    expect(sent).to.deep.equal([{ destination: '0/1/26', value: false, reason: '' }])
+    // Not exact: nothing sent, candidates with their addresses.
+    const partial = await call(tools, 'knx_write', { destination: 'sala tecnica', value: false })
+    expect(partial.isError).to.equal(true)
+    expect(partial.content[0].text).to.contain('nothing was sent').and.contain('0/1/26').and.contain('0/1/27')
+    // Two objects with the same name: nothing sent.
+    const ambiguous = await call(tools, 'knx_write', { destination: 'Luce cucina', value: true })
+    expect(ambiguous.content[0].text).to.contain('More than one').and.contain('0/2/1').and.contain('0/2/2')
+    // The security refusal still applies to names.
+    expect((await call(tools, 'knx_write', { destination: 'Serratura porta ingresso', value: true })).content[0].text).to.contain('3/1/1').and.contain('security device')
+    expect((await call(tools, 'knx_write', { destination: 'Forno', value: true })).content[0].text).to.contain('knx_catalog')
+    expect(sent).to.have.length(1)
   })
 
   it('limits the rate of commands', async () => {

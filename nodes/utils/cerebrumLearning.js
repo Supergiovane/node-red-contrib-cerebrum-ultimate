@@ -3,6 +3,7 @@ const {
   normalizeCerebrumEvent
 } = require('./adapterRegistry')
 const { inspectCerebrumIntegrationRegistry } = require('./cerebrumIntegrationContract')
+const { readNodeRedNodeList } = require('./nodeRedNodeList')
 
 const cleanText = (value, maxChars = 240) => String(value === undefined || value === null ? '' : value)
   // eslint-disable-next-line no-control-regex
@@ -32,9 +33,7 @@ const isCerebrumCompatibleNodeSet = value => {
 
 const readInstalledNodeSets = RED => {
   try {
-    if (!RED || !RED.nodes || typeof RED.nodes.getNodeList !== 'function') return []
-    const source = RED.nodes.getNodeList()
-    if (!Array.isArray(source)) return []
+    const source = readNodeRedNodeList(RED)
     return source.slice(0, 5000).map(item => ({
       id: cleanText(item && item.id, 240),
       module: cleanText(item && (item.module || item.name), 240),

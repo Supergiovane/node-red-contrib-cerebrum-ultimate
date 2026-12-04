@@ -3475,9 +3475,11 @@ const applyCerebrumCatalogAccessConfiguration = ({
   readOnlyGAs
 } = {}) => {
   const source = Array.isArray(catalog) ? catalog : []
+  // Until the user saves a selection, every group address of the ETS
+  // catalog is enabled and writable, with its inferred role.
+  if (exposeConfigured !== true) return source.map(item => Object.assign({}, item, { readOnly: false }))
   const exposed = new Set((Array.isArray(exposedGAs) ? exposedGAs : []).map(normalizeAreaText).filter(Boolean))
   const readOnly = new Set((Array.isArray(readOnlyGAs) ? readOnlyGAs : []).map(normalizeAreaText).filter(Boolean))
-  if (exposeConfigured !== true) return []
   return source
     .filter(item => exposed.has(normalizeAreaText(item && item.ga)))
     .map(item => {
@@ -9796,6 +9798,7 @@ module.exports = function (RED) {
           },
           getCameras: () => Array.from(node._cameraCatalog instanceof Map ? node._cameraCatalog.values() : []),
           getCameraProvider: providerId => node._cameraProviders instanceof Map ? node._cameraProviders.get(providerId) : null,
+          knxConfigured: () => !!node.serverKNX,
           writeKnx: node.serverKNX ? writeKnxFromMcp : null,
           allowWrite: allowMcpWrite
         }),
@@ -10245,14 +10248,18 @@ module.exports = function (RED) {
       const csv = (node.serverKNX && Array.isArray(node.serverKNX.csv)) ? node.serverKNX.csv : []
       const catalog = buildGaCatalogFromCsv(csv)
       const access = getEffectiveEtsAccessConfiguration()
-      const selectedSet = new Set(access.exposedGAs)
-      const readOnlySet = new Set(access.readOnlyGAs)
+      // Never saved: every group address of the catalog is enabled.
+      const exposedGAs = access.configured ? access.exposedGAs.slice() : catalog.map(item => item.ga).sort()
+      const readOnlyGAs = access.configured ? access.readOnlyGAs.slice() : []
+      const selectedSet = new Set(exposedGAs)
+      const readOnlySet = new Set(readOnlyGAs)
       return {
         configured: access.configured,
+        allByDefault: !access.configured,
         totalCount: catalog.length,
         requestedSelectionCount: selectedSet.size,
-        exposedGAs: access.exposedGAs.slice(),
-        readOnlyGAs: access.readOnlyGAs.slice(),
+        exposedGAs,
+        readOnlyGAs,
         selectedCount: catalog.reduce((count, item) => count + (selectedSet.has(item.ga) ? 1 : 0), 0),
         readOnlyCount: catalog.reduce((count, item) => count + (selectedSet.has(item.ga) && readOnlySet.has(item.ga) ? 1 : 0), 0),
         catalogIncluded: includeItems === true,

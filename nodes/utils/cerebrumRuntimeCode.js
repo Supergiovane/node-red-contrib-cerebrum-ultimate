@@ -1,5 +1,6 @@
 const vm = require('vm')
 const { isCerebrumCompatibleNodeSet } = require('./cerebrumLearning')
+const { readNodeRedNodeList } = require('./nodeRedNodeList')
 
 const CEREBRUM_CODE_MAX_ACTIONS = 1
 const CEREBRUM_CODE_MAX_ROUNDS = 2
@@ -139,7 +140,7 @@ const buildCerebrumRuntimeInspectionSnapshot = ({ runtimeSnapshot, RED } = {}) =
     : []
   if (!nodeSets.length) {
     try {
-      const list = RED && RED.nodes && typeof RED.nodes.getNodeList === 'function' ? RED.nodes.getNodeList() : []
+      const list = readNodeRedNodeList(RED)
       if (Array.isArray(list)) nodeSets = list.slice(0, 5000).map(summarizeRuntimeNodeSet).filter(isCerebrumCompatibleNodeSet).slice(0, 1000)
     } catch (error) { /* installed inventory is optional */ }
   }

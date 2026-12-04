@@ -184,7 +184,7 @@ Install KNX Ultimate, select or create its gateway under **Compatible nodes dete
 
 `ETS Access → Areas → Test plans → Test Results`
 
-Choose the group addresses Cerebrum may use in the node settings: open the **Cerebrum (BETA)** tab, expand **KNX Ultimate** under **Compatible nodes detected** and use **GA object access** (ETS Access). Search by group address, name, DPT or ETS path, tick the addresses and press **Done** to save. Selected addresses are readable; selected addresses not marked **Read only** are writable after the normal local validation and, when enabled, user confirmation. The list appears once the node is deployed with its KNX Ultimate gateway.
+Choose the group addresses Cerebrum may use in the node settings: open the **Cerebrum (BETA)** tab, expand **KNX Ultimate** under **Compatible nodes detected** and use **GA object access** (ETS Access). Search by group address, name, DPT or ETS path, tick the addresses and press **Done** to save. Until you save a selection, every group address of the ETS catalog is enabled and writable, including addresses added to ETS later; untick or mark read-only what Cerebrum must not use. Selected addresses are readable; selected addresses not marked **Read only** are writable after the normal local validation and, when enabled, user confirmation. The list appears once the node is deployed with its KNX Ultimate gateway.
 
 ### 1. Areas
 

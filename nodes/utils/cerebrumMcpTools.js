@@ -77,6 +77,13 @@ const matchesWords = (haystack, query) => {
   return words.every(word => text.includes(word))
 }
 
+// Local models often ask for everything with a word instead of leaving the query empty.
+const MATCH_ALL_QUERIES = new Set(['*', 'all', 'any', 'every', 'everything', 'tutti', 'tutto', 'tutte', 'qualsiasi', 'alle', 'alles', 'tous', 'tout', 'toutes', 'todo', 'todos', 'todas', '全部', '所有'])
+const isMatchAllQuery = query => MATCH_ALL_QUERIES.has(normalizeSearchText(query).trim())
+
+// "Living room", "living_room" and "LIVING-ROOM" name the same area.
+const normalizeAreaKey = value => normalizeSearchText(value).replace(/[\s_-]+/g, ' ').trim()
+
 const paginate = (items, offset, limit) => {
   const page = items.slice(offset, offset + limit)
   return {
@@ -125,19 +132,34 @@ const buildStatesTool = ({ getStates }) => ({
   annotations: READ_ONLY,
   handler: async (args = {}) => {
     const states = (await getStates()) || []
-    const area = normalizeSearchText(args.area).trim()
-    const source = normalizeSearchText(args.source).trim()
+    const query = isMatchAllQuery(args.query) ? '' : String(args.query || '')
+    const area = normalizeAreaKey(args.area)
+    const source = normalizeAreaKey(args.source)
+    const notes = []
+    const textOf = state => [state.label, state.area, state.objectId, state.kind, state.capability, state.semanticId].join(' ')
+    let words = query
+    // An area name that is not in the summary (e.g. "soggiorno" for living_room)
+    // is searched as words in labels instead of returning nothing.
+    let areaFilter = area
+    if (area && !states.some(state => normalizeAreaKey(state.area) === area)) {
+      areaFilter = ''
+      words = `${words} ${args.area}`
+      notes.push(`No area is named "${args.area}": it was searched as words in the labels instead.`)
+    }
     const matched = states.filter(state => {
-      if (area && normalizeSearchText(state.area).trim() !== area) return false
-      if (source && normalizeSearchText(state.source).trim() !== source) return false
-      return matchesWords([state.label, state.area, state.objectId, state.kind, state.capability, state.semanticId].join(' '), args.query)
+      if (areaFilter && normalizeAreaKey(state.area) !== areaFilter) return false
+      if (source && normalizeAreaKey(state.source) !== source) return false
+      return matchesWords(textOf(state), words)
     }).map(state => Object.fromEntries(STATE_FIELDS.filter(key => state[key] !== undefined && state[key] !== '').map(key => [key, state[key]])))
     const result = paginate(matched, clampInteger(args.offset, 0, 0, 100000), clampInteger(args.limit, 50, 1, 200))
-    if (!args.query && !args.area && !args.source) {
+    // The summary helps the client retry when filters find nothing.
+    if ((!query && !area && !source) || !matched.length) {
       result.areas = countBy(states, 'area')
       result.sources = countBy(states, 'source')
     }
-    if (!states.length) result.note = 'Cerebrum has not observed any device state yet.'
+    if (!states.length) notes.push('Cerebrum has not observed any device state yet.')
+    else if (!matched.length) notes.push('Nothing matched: every query word must appear in a label, area, object id, kind or capability. Retry with fewer words, or with no filters to list everything.')
+    if (notes.length) result.note = notes.join(' ')
     return result
   }
 })
@@ -246,18 +268,42 @@ const listReadableProviders = getRegistry => {
   }))
 }
 
-const buildIntegrationTools = ({ getRegistry, control = false }) => [{
+// KNX is built into Cerebrum, not registered as an integration: models that
+// start from integrations_list must still find it and its own tools.
+const describeKnxForIntegrationsList = ({ knxTools, catalogSize }) => {
+  const names = new Set(knxTools)
+  const steps = [
+    names.has('knx_catalog') ? 'find the group address with knx_catalog' : '',
+    names.has('knx_write') ? 'operate it with knx_write (destination = the group address)' : '',
+    names.has('knx_history') ? 'read past telegrams with knx_history' : ''
+  ].filter(Boolean)
+  return {
+    providerId: 'knx',
+    adapterId: 'knx',
+    title: 'KNX Ultimate (built into Cerebrum)',
+    builtIn: true,
+    groupAddresses: catalogSize,
+    tools: knxTools,
+    note: 'KNX is built into Cerebrum: do not use integration_read or integration_write for it. ' +
+      (steps.length ? steps.join(', then ') + '.' : '') +
+      (catalogSize ? '' : ' The ETS catalog is not loaded yet: retry in a minute.')
+  }
+}
+
+const buildIntegrationTools = ({ getRegistry, control = false, getKnxTools = () => [], getCatalog = () => [] }) => [{
   name: 'integrations_list',
   title: 'Connected integrations',
   group: 'integrations',
-  description: 'List the Node-RED integrations registered with Cerebrum (for example Home Assistant, UniFi Protect, KNX flow observers), their health and the read operations each one offers to integration_read' +
+  description: 'List the systems Cerebrum reaches: KNX (built in, with its own knx_* tools) and the Node-RED integrations registered with Cerebrum (for example Home Assistant, Hue, Matter, UniFi Protect), their health and the read operations each one offers to integration_read' +
     (control ? ', and the write operations (with their argument schema) each one offers to integration_write.' : '.'),
   inputSchema: objectSchema({}),
   annotations: READ_ONLY,
   handler: async () => {
     const providers = listReadableProviders(getRegistry)
+    const knxTools = getKnxTools()
+    const knx = knxTools.length ? [describeKnxForIntegrationsList({ knxTools, catalogSize: (getCatalog() || []).length })] : []
     return {
-      providers: providers.map(({ summary, readOperations, writeOperations }) => ({
+      providers: knx.concat(providers.map(({ summary, readOperations, writeOperations }) => ({
         providerId: summary.id,
         adapterId: summary.adapterId,
         title: summary.title,
@@ -266,8 +312,8 @@ const buildIntegrationTools = ({ getRegistry, control = false }) => [{
         capabilities: summary.capabilities,
         readOperations: readOperations.map(operation => ({ id: operation.id, title: operation.title, description: operation.description })),
         ...(control && writeOperations.length ? { writeOperations: writeOperations.map(operation => ({ id: operation.id, title: operation.title, description: operation.description, arguments: operation.schema })) } : {})
-      })),
-      note: providers.length ? undefined : 'No integration is registered with Cerebrum in this Node-RED instance.'
+      }))),
+      note: providers.length ? undefined : 'No other integration is registered with Cerebrum in this Node-RED instance.'
     }
   }
 }, {
@@ -298,25 +344,60 @@ const buildIntegrationTools = ({ getRegistry, control = false }) => [{
   }
 }]
 
+// MCP clients read the tool list once, when they connect, and keep it. The
+// ETS catalog is loaded a few seconds after Node-RED starts: with a KNX
+// gateway configured the KNX tools are published from the start, and answer
+// this until the catalog is ready.
+const KNX_CATALOG_NOT_READY = 'The KNX ETS catalog is not available yet: Node-RED may still be starting, or the KNX Ultimate gateway has no ETS file imported. Retry in a minute.'
+
+const KNX_GROUP_ADDRESS_RE = /^\d{1,2}\/\d{1,4}(\/\d{1,3})?$/
+const describeKnxCandidate = item => `${item.ga} "${item.label || item.etsName || ''}"${item.dpt ? ` (DPT ${item.dpt})` : ''}${item.readOnly === true ? ' read-only' : ''}`
+
+// Some MCP clients show the model only tool names and parameters: it then
+// passes the device name to knx_write instead of the group address. A name
+// is resolved only when it equals one ETS name exactly; otherwise nothing is
+// sent and the error lists the candidates with their group addresses.
+const resolveKnxWriteTarget = (catalog, destination) => {
+  if (KNX_GROUP_ADDRESS_RE.test(destination)) {
+    const target = catalog.find(item => item && String(item.ga || '').trim() === destination)
+    if (!target) throw new Error(`${destination} is not exposed to Cerebrum. Use knx_catalog to find the exact group address.`)
+    return target
+  }
+  const key = normalizeAreaKey(destination)
+  if (!key) throw new Error('destination is required: a group address such as "1/2/3", or the exact ETS name of the object.')
+  const names = item => [item.label, item.etsName, ...(Array.isArray(item.aliases) ? item.aliases : [])].filter(Boolean).map(normalizeAreaKey)
+  const exact = catalog.filter(item => item && names(item).includes(key))
+  if (exact.length === 1) return exact[0]
+  const candidates = exact.length
+    ? exact
+    : catalog.filter(item => item && item.readOnly !== true && matchesWords([item.label, item.etsName].join(' '), destination))
+  if (!candidates.length) throw new Error(`No KNX object is named "${destination}". Search it with knx_catalog (operation "search"), then call knx_write with its group address.`)
+  const shown = candidates.slice(0, 8).map(describeKnxCandidate).join('; ')
+  throw new Error(`${exact.length ? `More than one KNX object is named "${destination}"` : `No KNX object is named exactly "${destination}"`}: nothing was sent. Candidates: ${shown}${candidates.length > 8 ? `; and ${candidates.length - 8} more` : ''}. Call knx_write again with the group address of the one the user meant as destination.`)
+}
+
 const MCP_AUTHORIZATION = Object.freeze({ confirmed: true, source: 'cerebrumUltimate', channel: 'mcp' })
 
-const buildControlTools = ({ getRegistry, getCatalog, writeKnx, allowWrite }) => {
+const buildControlTools = ({ getRegistry, getCatalog, knxConfigured, getKnxTools = () => [], writeKnx, allowWrite }) => {
   const tools = []
   const limited = () => {
     if (!allowWrite()) throw new Error(`Too many commands: at most ${CEREBRUM_MCP_WRITES_PER_MINUTE} per minute. Wait and retry.`)
   }
-  const writable = (getCatalog() || []).filter(item => item && item.readOnly !== true)
-  if (writable.length && typeof writeKnx === 'function') {
+  const catalog = getCatalog() || []
+  const writable = catalog.filter(item => item && item.readOnly !== true)
+  // A loaded catalog with every address read-only is the user's choice: then
+  // knx_write is not published.
+  if (typeof writeKnx === 'function' && (writable.length || (!catalog.length && knxConfigured()))) {
     tools.push({
       name: 'knx_write',
       title: 'Write a KNX group address',
       group: 'control',
       description: 'Send one KNX GroupValue_Write to operate a device of the house (switch, dim, move a blind, set a setpoint). ' +
         'Only group addresses the user left writable in Cerebrum\'s ETS Access are accepted; alarms, locks, doors and gates are refused. ' +
-        'Find the exact address and its DPT with knx_catalog (purpose "write") first. The value must suit the DPT: true/false for 1.x, a number for scaling, temperature and percentages, or an exact ETS value label. ' +
+        'destination is the group address (find it and its DPT with knx_catalog, purpose "write") or the exact ETS name of the object; a name that is not exact sends nothing and returns the candidates. The value must suit the DPT: true/false for 1.x, a number for scaling, temperature and percentages, or an exact ETS value label. ' +
         'Physical effect: send it only when the user asked for this change.',
       inputSchema: objectSchema({
-        destination: string('Exact group address from knx_catalog, e.g. "1/2/3".', { maxLength: 40 }),
+        destination: string('Group address, e.g. "1/2/3", or the exact ETS name of the object, e.g. "Luce cucina".', { maxLength: 200 }),
         value: { type: ['boolean', 'number', 'string'], description: 'Value to write, valid for the DPT of the address.' },
         reason: string('Short note of the user request, recorded in Cerebrum\'s operations log.', { maxLength: 300 })
       }, ['destination', 'value']),
@@ -324,11 +405,13 @@ const buildControlTools = ({ getRegistry, getCatalog, writeKnx, allowWrite }) =>
       handler: async (args = {}) => {
         limited()
         const destination = String(args.destination || '').trim()
-        const target = (getCatalog() || []).find(item => item && String(item.ga || '').trim() === destination)
-        if (!target) throw new Error(`${destination} is not exposed to Cerebrum. Use knx_catalog to find the exact group address.`)
-        if (target.readOnly === true) throw new Error(`${destination} (${target.label || ''}) is read-only in Cerebrum's ETS Access.`)
-        if (isCerebrumMcpSecurityTarget(target.label, target.area, target.semantic && target.semantic.kind)) throw new Error(`${destination} (${target.label || ''}) is a security device: it cannot be operated through MCP.`)
-        return writeKnx({ destination, value: args.value, reason: String(args.reason || '').slice(0, 300) })
+        const current = getCatalog() || []
+        if (!current.length) throw new Error(KNX_CATALOG_NOT_READY)
+        const target = resolveKnxWriteTarget(current, destination)
+        const address = String(target.ga || '').trim()
+        if (target.readOnly === true) throw new Error(`${address} (${target.label || ''}) is read-only in Cerebrum's ETS Access.`)
+        if (isCerebrumMcpSecurityTarget(target.label, target.area, target.semantic && target.semantic.kind)) throw new Error(`${address} (${target.label || ''}) is a security device: it cannot be operated through MCP.`)
+        return writeKnx({ destination: address, value: args.value, reason: String(args.reason || '').slice(0, 300) })
       }
     })
   }
@@ -346,8 +429,19 @@ const buildControlTools = ({ getRegistry, getCatalog, writeKnx, allowWrite }) =>
     }, ['providerId', 'operation']),
     annotations: PHYSICAL_EFFECT,
     handler: async (args = {}) => {
-      const entry = listReadableProviders(getRegistry).find(candidate => candidate.summary.id === args.providerId)
-      if (!entry || !entry.provider) throw new Error(`Unknown providerId '${args.providerId}'. Call integrations_list first.`)
+      const readable = listReadableProviders(getRegistry)
+      const entry = readable.find(candidate => candidate.summary.id === args.providerId)
+      if (!entry || !entry.provider) {
+        // Models often guess a provider for KNX: the error tells them the way.
+        const knxTools = new Set(getKnxTools())
+        const knxHint = knxTools.has('knx_write')
+          ? ' KNX is built into Cerebrum and is not operated with integration_write: ' +
+            (knxTools.has('knx_catalog') ? 'find the group address with knx_catalog (operation "search", query with the device name), then ' : '') +
+            'call knx_write with destination (the group address) and value.'
+          : ''
+        const valid = readable.map(candidate => candidate.summary.id).filter(Boolean)
+        throw new Error(`Unknown providerId '${args.providerId}'.${valid.length ? ` Valid providerIds: ${valid.join(', ')}.` : ' No integration is registered.'}${knxHint}`)
+      }
       if (entry.summary.kind === 'security') throw new Error(`${entry.summary.title} is a security integration: it cannot be operated through MCP.`)
       const operation = entry.writeOperations.find(candidate => candidate.id === args.operation)
       if (!operation) {
@@ -434,6 +528,7 @@ const buildCerebrumMcpTools = ({
   getRegistry = () => null,
   getCameras = () => [],
   getCameraProvider = () => null,
+  knxConfigured = () => false,
   writeKnx = null,
   allowWrite = () => true
 } = {}) => {
@@ -442,10 +537,11 @@ const buildCerebrumMcpTools = ({
   if (enabled.has('states')) tools.push(buildStatesTool({ getStates }))
   if (enabled.has('catalog')) {
     const catalog = getCatalog() || []
-    if (catalog.length) {
+    if (catalog.length || knxConfigured()) {
       tools.push({
         ...buildCatalogTool(),
         handler: async (args = {}) => {
+          if (!(getCatalog() || []).length) throw new Error(KNX_CATALOG_NOT_READY)
           const actions = normalizeCerebrumCatalogActions([args], { maxActions: 1 })
           if (!actions.length) throw new Error('Invalid catalog request: "search" needs query, "get"/"related" need destinations, "browse_area" needs area.')
           const [result] = executeCerebrumCatalogActions({ actions, catalog: getCatalog() || [] })
@@ -457,11 +553,13 @@ const buildCerebrumMcpTools = ({
     }
   }
   if (enabled.has('history') && historyAvailable()) tools.push(buildHistoryTool({ queryHistory }))
-  if (enabled.has('integrations')) tools.push(...buildIntegrationTools({ getRegistry, control: enabled.has('control') }))
+  // Resolved when integrations_list runs, after every tool below is built.
+  const getKnxTools = () => tools.map(tool => tool.name).filter(name => /^knx_/.test(name))
+  if (enabled.has('integrations')) tools.push(...buildIntegrationTools({ getRegistry, control: enabled.has('control'), getKnxTools, getCatalog }))
   if (enabled.has('memory')) tools.push(buildMemoryTool({ queryMemory }))
   if (enabled.has('automations') && getAutomationRuntime()) tools.push(buildAutomationsTool({ getAutomationRuntime, executeAutomationAction }))
   if (enabled.has('cameras')) tools.push(...buildCameraTools({ getCameras, getCameraProvider }))
-  if (enabled.has('control')) tools.push(...buildControlTools({ getRegistry, getCatalog, writeKnx, allowWrite }))
+  if (enabled.has('control')) tools.push(...buildControlTools({ getRegistry, getCatalog, knxConfigured, getKnxTools, writeKnx, allowWrite }))
   return tools
 }
 

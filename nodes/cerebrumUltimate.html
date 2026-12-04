@@ -704,7 +704,7 @@
                         return;
                     }
                     const notes = [];
-                    if (!snapshot.configured) notes.push(tp("cerebrumUltimate.etsAccess.notConfigured", {}, "Nothing is exposed until you select group addresses and press Done."));
+                    if (!snapshot.configured) notes.push(tp("cerebrumUltimate.etsAccess.notConfigured", {}, "All group addresses are enabled, including ones added to ETS later, until you change the selection and press Done."));
                     if (stale.length) notes.push(tp("cerebrumUltimate.etsAccess.stale", { count: stale.length, list: stale.slice(0, 10).join(", ") + (stale.length > 10 ? "…" : "") }, ""));
                     setStatus(notes.join(" "));
                     $editor.show();

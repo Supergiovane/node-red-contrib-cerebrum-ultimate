@@ -1185,8 +1185,11 @@ describe('Cerebrum portable backup', () => {
       callback(null, { statusCode: 200, headers: {} }, Buffer.from(JSON.stringify({ choices: [{ message: { content: JSON.stringify(response) } }] })))
     }
     try {
+      // Never saved: the whole catalog is enabled. An empty saved selection exposes nothing.
+      expect(await node.getEtsAccessSnapshot()).to.deep.include({ configured: false, allByDefault: true, selectedCount: 2, readOnlyCount: 0, exposedGAs: ['1/2/4', '1/2/5'] })
+      await node.saveEtsAccessConfiguration({ configured: true, exposedGAs: [], readOnlyGAs: [] })
       await node.sidebarAsk('Apri la tapparella grande e la tenda a rullo del soggiorno')
-      expect(prompts[0]).to.include('access_not_configured')
+      expect(prompts[0]).to.include('nothing_selected')
       const saved = await node.saveEtsAccessConfiguration({ configured: true, exposedGAs: ['1/2/4', '1/2/5'], readOnlyGAs: [] })
       expect(saved.etsAccess).to.include({ selectedCount: 2, requestedSelectionCount: 2 })
       const reply = await node.sidebarAsk('Riprova, entrambe')

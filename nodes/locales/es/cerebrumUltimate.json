@@ -254,7 +254,7 @@
       "deployFirst": "Selecciona una pasarela KNX Ultimate y despliega este nodo para elegir las direcciones de grupo que Cerebrum puede usar.",
       "gatewayChanged": "Despliega para elegir las direcciones de grupo de la pasarela recién seleccionada.",
       "noCatalog": "La pasarela no tiene catálogo ETS: importa el proyecto ETS en la pasarela KNX Ultimate.",
-      "notConfigured": "No se expone nada hasta que selecciones direcciones de grupo y pulses Hecho.",
+      "notConfigured": "Todas las direcciones de grupo están habilitadas, también las que se añadan después en ETS, hasta que cambies la selección y pulses Hecho.",
       "stale": "__count__ direcciones guardadas ya no están en el catálogo ETS y se eliminarán al pulsar Hecho: __list__",
       "counts": "__selected__ de __total__ seleccionadas · __readOnly__ solo lectura",
       "unsaved": "Sin guardar: pulsa Hecho para guardar.",
