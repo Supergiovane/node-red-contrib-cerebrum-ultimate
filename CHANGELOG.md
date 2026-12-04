@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.12 - 2026-12-04
 
 - **ETS Access**: until you save a selection, every group address of the ETS catalog is enabled (readable and writable), including addresses added to ETS later. Before, nothing was exposed until you selected the addresses and pressed **Done**, so a new Cerebrum node showed no KNX devices to its chat and MCP clients. A saved selection is unchanged.
 - MCP server, `home_list_states` works better with local models (LM Studio and similar): `all`, `*` or `tutti` as query list everything instead of searching that word; area names ignore case, spaces and underscores, and an area that does not exist is searched in the labels; an empty result explains why and lists the areas and sources to retry with. Every MCP tool now accepts numbers and booleans sent as text and `null` for arguments it does not use.
