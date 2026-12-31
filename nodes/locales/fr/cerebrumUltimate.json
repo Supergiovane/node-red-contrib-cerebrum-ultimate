@@ -1,6 +1,7 @@
 {
   "cerebrumUltimate": {
-    "title": "Cerebrum (Traffic Analyzer)",
+    "title": "Cerebrum Ultimate",
+    "videoTutorials": "Tutoriels vidéo (playlist YouTube)",
     "sections": {
       "groupAssistant": "Assistant IA",
       "groupChatHome": "Cerebrum (BETA)",
