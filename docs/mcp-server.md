@@ -59,8 +59,8 @@ Tools are grouped; only the groups you tick are published. A tool also stays hid
 | Group | Tools | What the client can read | Default |
 | --- | --- | --- | --- |
 | Device states | `home_list_states` | Current state of devices across all integrations known to Cerebrum, with room/area, kind and freshness. | on |
-| KNX ETS catalog | `knx_catalog` | Group addresses, names, areas, DPT and access from the ETS import. | on |
-| KNX telegram history | `knx_history` | Decoded KNX telegrams over a time range. | on |
+| KNX ETS catalog | `knx_catalog` | Group addresses, names, areas, DPT and access from the ETS import, with the linked KNX devices when the gateway has an imported `.knxproj` project. | on |
+| KNX telegram history | `knx_history` | Decoded KNX telegrams over a time range, with the sending device when the gateway has an imported `.knxproj` project. | on |
 | Connected integrations | `integrations_list`, `integration_read` | Integrations registered with Cerebrum (for example Home Assistant), their health and their read operations. | on |
 | Household memory | `cerebrum_memory` | Saved instructions, past conversations, observations. **Private.** | off |
 | JavaScript routines | `cerebrum_automations` | Names, status and source code of saved routines. | off |

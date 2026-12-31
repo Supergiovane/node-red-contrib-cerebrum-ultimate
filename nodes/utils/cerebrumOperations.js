@@ -166,6 +166,8 @@ const mapKnxTelegramToOperation = telegram => {
       destination: source.destination,
       dpt: source.dpt,
       deviceName: source.devicename,
+      ...(source.sourceDevice ? { sourceDevice: source.sourceDevice } : {}),
+      ...(source.destinationDevices ? { destinationDevices: source.destinationDevices } : {}),
       payload: source.payload,
       payloadMeasureUnit: source.payloadmeasureunit,
       echoed: source.echoed,

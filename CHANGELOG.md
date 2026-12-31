@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.13 - January 2027
+
+- **KNX devices of the ETS project**: when the KNX Ultimate gateway (8.6.0 or later) has an imported `.knxproj` file, Cerebrum knows the physical devices too. Every telegram in the KNX log now records the device that sent it and the devices linked to its group address, with their rooms, so you can ask "which button switched on the kitchen light?". Up to 5 devices are written per telegram; telegrams logged earlier are not changed.
+- The ETS catalog used by the chat, by `knx_catalog` and by `knx_history` (MCP server) includes the devices: physical address, name, room, manufacturer, product, communication object and flags. You can also search by device name.
+
 ## 1.0.12 - 2026-12-04
 
 - **ETS Access**: until you save a selection, every group address of the ETS catalog is enabled (readable and writable), including addresses added to ETS later. Before, nothing was exposed until you selected the addresses and pressed **Done**, so a new Cerebrum node showed no KNX devices to its chat and MCP clients. A saved selection is unchanged.

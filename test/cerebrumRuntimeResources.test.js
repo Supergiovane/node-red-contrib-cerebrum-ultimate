@@ -131,6 +131,23 @@ describe('Cerebrum background resource use', function () {
     assert.equal(fs.existsSync(path.join(userDir, 'cerebrumultimatestorage', 'cerebrum', 'memory', 'cerebrum-habit-learning.json')), false)
   })
 
+  it('logs the ETS project devices of the gateway with each telegram', () => {
+    const button = { address: '1.1.1', name: 'Pulsante', product: 'BE-GT2', manufacturer: 'MDT', room: 'Cucina', objectNumber: 1, object: 'Commutazione', flags: 'C-WT--' }
+    construct({
+      id: 'test-gateway',
+      csv: [{ ga: '1/2/3', dpt: '1.001', devicename: 'Luce' }, { ga: '1/2/4', dpt: '1.001', devicename: 'Presa' }],
+      etsDevicesByGa: new Map([['1/2/3', [button]]]),
+      addClient: noop,
+      removeClient: noop
+    })
+    node.handleSend({ knx: { destination: '1/2/3', source: '1.1.1', event: 'GroupValue_Write', dpt: '1.001' }, payload: true })
+    node.handleSend({ knx: { destination: '1/2/4', source: '1.1.9', event: 'GroupValue_Write', dpt: '1.001' }, payload: true })
+    const [known, unknown] = records().filter(record => record.kind === 'knx').map(record => record.data)
+    assert.equal(known.sourceDevice, 'Pulsante (Cucina)')
+    assert.equal(known.destinationDevices, 'Pulsante (Cucina)')
+    assert.equal('sourceDevice' in unknown, false)
+  })
+
   it('coalesces derived memory saves at a fixed deadline while immediately archiving observations', async () => {
     const gateway = { id: 'test-gateway', csv: [{ ga: '1/2/3', dpt: '9.001', devicename: 'Kitchen temperature' }], addClient: noop, removeClient: noop }
     const initial = captureTimers(() => construct(gateway))

@@ -169,6 +169,7 @@ const buildCatalogTool = () => ({
   title: 'KNX ETS catalog',
   group: 'catalog',
   description: 'Search the KNX installation imported from ETS: group addresses (GA), names, rooms/areas, datapoint types (DPT) and access (read-only/read-write). ' +
+    'When the ETS project was imported, devices lists the physical KNX devices linked to each address (physical address, name, room, product, communication object, flags); "search" finds them too. ' +
     'Only the group addresses the user exposed to Cerebrum are visible. ' +
     'operation: "search" (free text, needs query), "get" (exact GAs in destinations), "list_areas", "browse_area" (needs area), "related" (objects related to the GAs in destinations).',
   inputSchema: objectSchema({
@@ -189,7 +190,8 @@ const buildHistoryTool = ({ queryHistory }) => ({
   title: 'KNX telegram history',
   group: 'history',
   description: 'Query the local archive of decoded KNX telegrams (what happened on the bus and when). ' +
-    'Dates are ISO 8601 with timezone; empty dates mean the last 20 minutes. destinations/sources/events/dpts are exact filters, query searches names and payloads. ' +
+    'Dates are ISO 8601 with timezone; empty dates mean the last 20 minutes. destinations/sources/events/dpts are exact filters, query searches names, devices and payloads. ' +
+    'When the ETS project was imported, sourceDevice is the KNX device that sent the telegram and destinationDevices are the devices linked to the group address. ' +
     'Use knx_catalog first to find the exact group addresses.',
   inputSchema: objectSchema({
     from: string('Start, ISO 8601 with timezone.', { maxLength: 80 }),

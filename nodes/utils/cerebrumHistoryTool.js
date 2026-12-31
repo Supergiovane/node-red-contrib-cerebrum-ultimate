@@ -114,6 +114,8 @@ const matchesCerebrumKnxHistoryAction = (event, action) => {
     event.destination,
     event.dpt,
     event.devicename,
+    event.sourceDevice,
+    event.destinationDevices,
     payload,
     event.payloadmeasureunit,
     event.dptdesc,
@@ -139,6 +141,8 @@ const normalizeCerebrumHistoryEventForTool = (event, { includeRaw = false } = {}
     repeated: source.repeated === true,
     dptdesc: clampText(source.dptdesc, 300)
   }
+  if (source.sourceDevice) result.sourceDevice = clampText(source.sourceDevice, 400)
+  if (source.destinationDevices) result.destinationDevices = clampText(source.destinationDevices, 1800)
   if (includeRaw) result.rawHex = clampText(source.rawHex, 1000)
   return result
 }

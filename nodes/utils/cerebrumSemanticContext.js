@@ -12,7 +12,8 @@ const CLOUD_SCHEMA = [
   'access',
   'dpt',
   'values',
-  'refs'
+  'refs',
+  'devices'
 ]
 
 const MANIFEST_SCHEMA = [
@@ -299,7 +300,8 @@ const canonicalizeGroup = (normalizedGa, records, id) => {
     access: pickAccess(records),
     dpt: normalizedDpt,
     valueOptions: normalizeValueOptions(records),
-    references: collectReferences(records, ga)
+    references: collectReferences(records, ga),
+    devices: Array.from(new Set(records.flatMap(record => Array.isArray(record.devices) ? record.devices : []).map(cleanText).filter(Boolean)))
   }
 }
 
@@ -335,7 +337,9 @@ const toCloudRow = (record) => [
   record.access,
   record.dpt,
   record.valueOptions.map(option => [option.value, option.label]),
-  record.references
+  record.references,
+  // Last column, left out when the ETS project was not imported.
+  ...(record.devices.length ? [record.devices] : [])
 ]
 
 const toManifestRow = (record) => [

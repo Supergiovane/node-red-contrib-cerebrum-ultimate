@@ -53,6 +53,10 @@ const CEREBRUM_COMPACT_ARCHIVE_COLUMNS = Object.freeze({
   ])
 })
 
+// Written only when the ETS project of the gateway knows the devices: records
+// without them, including all the older ones, keep the original columns.
+const CEREBRUM_KNX_DEVICE_COLUMNS = Object.freeze(['sourceDevice', 'destinationDevices'])
+
 const clampText = (value, maxChars = 500) => String(value === undefined || value === null ? '' : value)
   .trim()
   .slice(0, Math.max(0, Number(maxChars) || 0))
@@ -210,7 +214,8 @@ const serializeCerebrumCompactHistoryRecord = (event, kind = 'adapter') => {
         event.echoed === true ? 1 : 0,
         event.repeated === true ? 1 : 0,
         event.rawHex,
-        event.dptdesc
+        event.dptdesc,
+        ...(CEREBRUM_KNX_DEVICE_COLUMNS.some(key => event[key]) ? CEREBRUM_KNX_DEVICE_COLUMNS.map(key => event[key]) : [])
       ]
     : [
         Number(event.ts || 0),
@@ -240,7 +245,8 @@ const parseCerebrumCompactHistoryRecord = (line, kind = 'adapter') => {
   const normalizedKind = kind === 'knx' ? 'knx' : 'adapter'
   const values = source.split('\t').map(unescapeCerebrumCompactField)
   const columns = CEREBRUM_COMPACT_ARCHIVE_COLUMNS[normalizedKind]
-  if (values.length !== columns.length) return null
+  const hasDevices = normalizedKind === 'knx' && values.length === columns.length + CEREBRUM_KNX_DEVICE_COLUMNS.length
+  if (values.length !== columns.length && !hasDevices) return null
   const ts = Number(values[0])
   if (!Number.isFinite(ts) || ts <= 0) return null
   if (normalizedKind === 'knx') {
@@ -256,7 +262,10 @@ const parseCerebrumCompactHistoryRecord = (line, kind = 'adapter') => {
       echoed: values[8] === '1',
       repeated: values[9] === '1',
       rawHex: values[10] || undefined,
-      dptdesc: values[11]
+      dptdesc: values[11],
+      ...(hasDevices
+        ? Object.fromEntries(CEREBRUM_KNX_DEVICE_COLUMNS.map((key, index) => [key, values[columns.length + index]]).filter(([, value]) => value))
+        : {})
     }
   }
   const objectTypes = decodeCerebrumCompactValue(values[15])
@@ -424,8 +433,10 @@ const buildEventSearchText = (event, kind) => {
     return normalizeSearchText([
       event.event,
       event.source,
+      event.sourceDevice,
       event.destination,
       event.devicename,
+      event.destinationDevices,
       event.dpt,
       event.payloadmeasureunit,
       typeof event.payload === 'object' ? JSON.stringify(event.payload) : event.payload
@@ -487,7 +498,7 @@ const createCerebrumHistoryAccumulator = ({ kind = 'adapter', question = '', lim
     lastTs = Math.max(lastTs, ts)
     const eventName = normalizedKind === 'knx' ? event.event : event.eventType
     const sourceName = normalizedKind === 'knx'
-      ? event.source
+      ? `${event.source || ''}${event.sourceDevice ? ` (${event.sourceDevice})` : ''}`
       : (event.adapterTitle || event.adapterId || event.providerTitle || event.providerId)
     const resourceName = normalizedKind === 'knx'
       ? `${event.destination || '?'}${event.devicename ? ` (${event.devicename})` : ''}`

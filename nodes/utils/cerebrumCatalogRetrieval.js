@@ -1,5 +1,6 @@
 const CEREBRUM_CATALOG_MAX_ACTIONS_PER_ROUND = 4
 const CEREBRUM_CATALOG_MAX_RESULTS_PER_ACTION = 12
+const CATALOG_DEVICE_TOKEN_QUALITY = 0.7
 
 // Describe current node capabilities separately from historical device data and
 // the replaceable subset of ETS details in the model's working context.
@@ -146,7 +147,9 @@ const buildSearchDocument = (item) => {
     dpt: normalizeText(item && item.dpt)
   }
   const combined = Object.values(fields).join(' ').trim()
-  return { fields, combined, tokens: Array.from(new Set(combined.split(' ').filter(Boolean))) }
+  const tokens = Array.from(new Set(combined.split(' ').filter(Boolean)))
+  const devices = normalizeText((Array.isArray(item && item.devices) ? item.devices : []).join(' '))
+  return { fields, combined, tokens, deviceTokens: Array.from(new Set(devices.split(' ').filter(Boolean))) }
 }
 
 const itemPassesFilters = (item, action) => {
@@ -189,6 +192,9 @@ const scoreSearchMatch = (item, action) => {
       best = Math.max(best, tokenQuality(queryToken, candidateToken))
       if (best === 1) break
     }
+    // The devices linked to an address are searchable, but its own name counts more.
+    // Exact words only: products and flags would match too much by similarity.
+    if (best < CATALOG_DEVICE_TOKEN_QUALITY && document.deviceTokens.includes(queryToken)) best = CATALOG_DEVICE_TOKEN_QUALITY
     if (best >= 0.5) {
       matchedTokens += 1
       qualityTotal += best

@@ -186,6 +186,8 @@ Install KNX Ultimate, select or create its gateway under **Compatible nodes dete
 
 Choose the group addresses Cerebrum may use in the node settings: open the **Cerebrum (BETA)** tab, expand **KNX Ultimate** under **Compatible nodes detected** and use **GA object access** (ETS Access). Search by group address, name, DPT or ETS path, tick the addresses and press **Done** to save. Until you save a selection, every group address of the ETS catalog is enabled and writable, including addresses added to ETS later; untick or mark read-only what Cerebrum must not use. Selected addresses are readable; selected addresses not marked **Read only** are writable after the normal local validation and, when enabled, user confirmation. The list appears once the node is deployed with its KNX Ultimate gateway.
 
+If you import the ETS project (`.knxproj`) in the KNX Ultimate gateway (8.6.0 or later), Cerebrum also knows the physical KNX devices: name, physical address, room, manufacturer, product, communication objects and flags. The KNX log records which device sent each telegram and which devices are linked to its group address, so you can ask, for example, "which button switched on the kitchen light?" or "which devices use this group address?". Telegrams logged before the import have no device details.
+
 ### 1. Areas
 
 An area limits the test to a clear part of the installation, such as the living room, the first floor, the lighting system or the HVAC system. This makes it easier to select the correct addresses and avoids testing unrelated devices.
